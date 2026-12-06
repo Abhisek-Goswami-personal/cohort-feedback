@@ -74,10 +74,11 @@ export function nextSlot(count, size) {
   return { cohort: Math.floor(n / s) + 1, seq: (n % s) + 1 };
 }
 
-// Short, unguessable receipt ID.
+// Short, unguessable receipt ID. The alphabet has exactly 32 letters, so the
+// low 5 bits of each random byte pick one with no bias.
 export function receiptId(bytes = crypto.getRandomValues(new Uint8Array(8))) {
   const abc = "abcdefghijkmnpqrstuvwxyz23456789";
-  return "cf_" + [...bytes].map((b) => abc[b % abc.length]).join("");
+  return "cf_" + [...bytes].map((b) => abc[b & 31]).join("");
 }
 
 // CSV with every value quoted; cells that could run as formulas in a
