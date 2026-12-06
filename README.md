@@ -97,12 +97,15 @@ All settings are `vars` in `wrangler.jsonc`.
   "title": "How was Haq?",
   "intro": "Tell us how it went. It takes about a minute.",
   "privacy": "Answers are kept to improve Haq and are never sold or shared.",
+  "privacy_url": "https://example.com/privacy#feedback",
   "products": [
     { "id": "app", "label": "The Haq app", "pages": [{ "id": "report", "label": "Report" }] },
     { "id": "website", "label": "The website", "pages": [] }
   ]
 }
 ```
+
+`privacy_url` is optional: when set (https only), the consent line ends with a **Privacy notice** link to your full notice. Change the link text with `privacy_link`.
 
 ### Link to it with the product filled in
 

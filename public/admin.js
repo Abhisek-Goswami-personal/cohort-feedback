@@ -42,7 +42,9 @@ async function load() {
   $("cohorts").innerHTML = data.cohorts.map((c) => {
     const full = c.n >= st.size;
     return `<button type="button" class="card" data-cohort="${c.cohort}"><span class="k">Cohort ${c.cohort}${full ? "" : " · open"}</span><b>${Number(c.avg).toFixed(1)}</b><span class="s">${c.n} of ${st.size} · ${c.quotes} quotable</span><span class="bar"><i data-w="${Math.min(100, Math.round((c.n / st.size) * 100))}"></i></span></button>`;
-  }).join("") || `<p class="lede">No responses yet.</p>`;
+  }).join("") || `<div class="empty"><p class="lede">No responses yet.</p><p class="hint">Share <a href="/">the form</a> to start the first cohort. Responses appear here as they come in.</p></div>`;
+  // With nothing to filter, the filters and a second empty message would only add noise.
+  $("tools").hidden = !data.rows.length;
   $("cohorts").querySelectorAll("[data-w]").forEach((i) => { i.style.width = `${i.dataset.w}%`; });
   render();
 }
@@ -63,7 +65,7 @@ function render() {
       <footer><code>${esc(r.id)}</code>${r.lang ? ` · ${esc(r.lang)}` : ""}
       ${r.testimonial ? `<span class="q">Quotable as ${esc(r.display_name || "Anonymous")}${r.display_title ? `, ${esc(r.display_title)}` : ""}</span><button type="button" class="ghost small" data-feature="${esc(r.id)}" aria-pressed="${r.featured ? "true" : "false"}">${r.featured ? "Featured" : "Feature"}</button>` : `<span class="q no">Not for quoting</span>`}</footer>
     </article>`;
-  }).join("") : `<p class="lede">Nothing matches these filters.</p>`;
+  }).join("") : data.rows.length ? `<p class="lede">Nothing matches these filters.</p>` : "";
 }
 
 document.addEventListener("change", (e) => { if (e.target.closest(".toolbar")) render(); });

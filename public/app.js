@@ -59,6 +59,11 @@ async function init() {
   if (cfg.title) { $("title").textContent = cfg.title; document.title = cfg.title; }
   if (cfg.intro) $("intro").textContent = cfg.intro;
   if (cfg.privacy) $("privacy-text").textContent = cfg.privacy;
+  // Optional link to a full privacy notice (FORM_CONFIG.privacy_url, https only).
+  if (/^https:\/\//.test(cfg.privacy_url || "")) {
+    const a = Object.assign(document.createElement("a"), { href: cfg.privacy_url, target: "_blank", rel: "noopener noreferrer", textContent: cfg.privacy_link || "Privacy notice" });
+    $("privacy-text").append(" ", a);
+  }
   $("products").innerHTML = cfg.products.map((p) => `<label><input type="radio" name="product" value="${esc(p.id)}"><span>${esc(p.label)}</span></label>`).join("");
 
   // Links can pre-fill what was reviewed: ?product=app&page=report
