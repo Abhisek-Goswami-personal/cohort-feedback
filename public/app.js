@@ -17,7 +17,7 @@ function showCohort(st) {
 function pages() {
   const p = (cfg.products || []).find((x) => x.id === val("product"));
   const list = p ? p.pages || [] : [];
-  $("page-wrap").hidden = !p;
+  $("page-wrap").hidden = !p || !list.length;
   $("page").innerHTML = `<option value="">Choose a part (optional)</option>${list.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("")}<option value="other">Something else</option>`;
   $("page_other").hidden = true;
 }
