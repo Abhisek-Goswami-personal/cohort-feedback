@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS responses (
   testimonial   INTEGER NOT NULL,            -- 1 = may be quoted, 0 = not
   display_name  TEXT,                        -- name to show with a testimonial
   display_title TEXT,                        -- e.g. "Lawyer, Kolkata"
-  featured      INTEGER NOT NULL DEFAULT 0   -- set by the owner in the admin view
+  featured      INTEGER NOT NULL DEFAULT 0,  -- set by the owner in the admin view
+  extra         TEXT                         -- answers to your own questions (FORM_CONFIG.fields), as JSON
 );
 
 CREATE INDEX IF NOT EXISTS responses_cohort ON responses (cohort, seq);

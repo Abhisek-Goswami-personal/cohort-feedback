@@ -97,12 +97,47 @@ All settings are `vars` in `wrangler.jsonc`.
   "title": "How was Haq?",
   "intro": "Tell us how it went. It takes about a minute.",
   "privacy": "Answers are kept to improve Haq and are never sold or shared.",
+  "privacy_url": "https://example.com/privacy#feedback",
   "products": [
     { "id": "app", "label": "The Haq app", "pages": [{ "id": "report", "label": "Report" }] },
     { "id": "website", "label": "The website", "pages": [] }
   ]
 }
 ```
+
+`privacy_url` is optional: when set (https only), the consent line ends with a **Privacy notice** link to your full notice. Change the link text with `privacy_link`.
+
+### Change the questions and add your own
+
+Everything below lives in `FORM_CONFIG`; no code changes are needed.
+
+- **Rename a built-in question** with `questions`. Keys: `role`, `product`, `rating`, `liked`, `change`, `device`, `quote`.
+- **Hide an optional one** with `hide`: any of `device`, `liked`, `change`.
+- **Add your own** with `fields` (up to 20). Each needs an `id` (lowercase letters, numbers and `_`, starting with a letter), a `label` and a `type`:
+
+| `type` | Shows | Extra settings |
+| --- | --- | --- |
+| `text` | One line, up to 120 characters | |
+| `long` | A text box, up to 2,000 characters | |
+| `choice` | Buttons, one answer | `options`: a list of answers |
+| `yesno` | Yes or No | |
+| `scale` | 1 to 5 | `scale_labels`: five words, any can be `""` |
+| `number` | A number | `min`, `max` |
+
+Any field can also have `required: true`, a `hint` shown under the question, and `products: ["app"]` to ask it only for those products.
+
+```json
+{
+  "questions": { "rating": "How would you rate it overall?" },
+  "hide": ["device"],
+  "fields": [
+    { "id": "found_us", "label": "How did you hear about us?", "type": "choice", "options": ["A friend", "LinkedIn", "Search"], "required": true },
+    { "id": "team_size", "label": "Team size", "type": "number", "min": 1, "max": 500, "hint": "Rough is fine." }
+  ]
+}
+```
+
+Answers to your own questions show in the owner view under each response, and the CSV gets one column per question, named `x_<id>`. Removing a field later keeps the answers already given. Older databases get the storage for these answers by themselves the first time they are used.
 
 ### Link to it with the product filled in
 
@@ -129,7 +164,7 @@ https://feedback.example.com/?product=app&page=report
 ## Develop and test
 
 ```bash
-npm test                  # 18 tests: validation, cohorts, rate limits, owner locks, testimonials
+npm test                  # 23 tests: validation, cohorts, rate limits, owner locks, testimonials, your own questions
 npm run db:init           # local database
 npm run dev               # http://localhost:8787
 ```

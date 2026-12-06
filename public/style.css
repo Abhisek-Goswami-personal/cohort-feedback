@@ -32,7 +32,7 @@ h2{font-size:17px;font-weight:600;margin:0 0 12px;letter-spacing:-.01em}
 .field{margin:14px 0 0}
 .group>.field:first-child{margin-top:0}
 .field label{display:block;font-size:15px;font-weight:600;margin:0 0 6px}
-input[type=text],input[type=url],input[type=password],select,textarea{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--fill);border:1px solid transparent;border-radius:12px;padding:11px 14px;min-height:44px;appearance:none;-webkit-appearance:none}
+input[type=text],input[type=url],input[type=password],input[type=number],select,textarea{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--fill);border:1px solid transparent;border-radius:12px;padding:11px 14px;min-height:44px;appearance:none;-webkit-appearance:none}
 select{background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(135deg,var(--soft) 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 15px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:40px}
 textarea{resize:vertical;min-height:88px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:#0071e3;background:var(--card)}
@@ -59,3 +59,18 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#0071e3;backgr
 .done .ghost{margin-top:16px}
 @media (max-width:520px){.wrap{padding:28px 16px 48px}h1{font-size:32px}.wrap-seg{grid-template-columns:1fr 1fr}.wrap-seg label,.wrap-seg label:nth-last-child(-n+2){grid-column:auto}.wrap-seg label:last-child:nth-child(odd){grid-column:1/-1}.seg span{font-size:14px;padding:8px 6px}.scale{gap:6px}.scale span{min-height:58px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.empty{grid-column:1/-1;padding:8px 0}
+.empty .hint{margin:4px 0 0;color:var(--muted,#6e6e73);font-size:15px}
+/* Narrow phones (360 px): labels stay on one line, the required star stays with its question */
+@media (max-width:400px){
+  .seg span{font-size:13px;padding:8px 4px;letter-spacing:-.01em}
+  .seg:not(.wrap-seg) span{white-space:nowrap}
+  .scale{gap:4px}
+  .scale small{font-size:10.5px;white-space:nowrap;letter-spacing:-.02em}
+  h2 .req{white-space:nowrap}
+}
+.empty a,.consent a{color:#0071e3}
+/* Your own questions */
+.group > .hint{margin:-4px 0 10px;color:var(--soft);font-size:15px}
+.seg.two-col{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+#extra:empty{display:none}

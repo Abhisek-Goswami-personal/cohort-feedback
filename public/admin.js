@@ -42,9 +42,18 @@ async function load() {
   $("cohorts").innerHTML = data.cohorts.map((c) => {
     const full = c.n >= st.size;
     return `<button type="button" class="card" data-cohort="${c.cohort}"><span class="k">Cohort ${c.cohort}${full ? "" : " · open"}</span><b>${Number(c.avg).toFixed(1)}</b><span class="s">${c.n} of ${st.size} · ${c.quotes} quotable</span><span class="bar"><i data-w="${Math.min(100, Math.round((c.n / st.size) * 100))}"></i></span></button>`;
-  }).join("") || `<p class="lede">No responses yet.</p>`;
+  }).join("") || `<div class="empty"><p class="lede">No responses yet.</p><p class="hint">Share <a href="/">the form</a> to start the first cohort. Responses appear here as they come in.</p></div>`;
+  // With nothing to filter, the filters and a second empty message would only add noise.
+  $("tools").hidden = !data.rows.length;
   $("cohorts").querySelectorAll("[data-w]").forEach((i) => { i.style.width = `${i.dataset.w}%`; });
   render();
+}
+
+// Answers to your own questions, labelled from FORM_CONFIG.fields.
+function own(r) {
+  let x = {}; try { x = JSON.parse(r.extra || "{}") || {}; } catch { return ""; }
+  const fields = Array.isArray(data.config.fields) ? data.config.fields : [];
+  return Object.entries(x).map(([k, v]) => `<p><b>${esc((fields.find((f) => f.id === k) || { label: k }).label)}:</b> ${esc(v)}</p>`).join("");
 }
 
 function render() {
@@ -59,11 +68,12 @@ function render() {
       <header><span class="rate" aria-label="${r.rating} of 5">${stars(r.rating)}</span><span class="meta">${esc(ROLE[r.role] || r.role)} · ${esc(label(products, r.product))}${page ? ` · ${esc(page)}` : ""}${r.device ? ` · ${esc(r.device)}` : ""}</span><span class="when">C${r.cohort}·${r.seq} · ${esc(when(r.created_at))}</span></header>
       ${r.liked ? `<p><b>Worked well:</b> ${esc(r.liked)}</p>` : ""}
       ${r.change ? `<p><b>Should change:</b> ${esc(r.change)}</p>` : ""}
+      ${own(r)}
       ${r.legal_error ? `<p class="legal"><b>Legal error:</b> ${esc(r.legal_ref || "")}${r.legal_source ? ` · <a href="${esc(r.legal_source)}" target="_blank" rel="noopener noreferrer nofollow">source</a>` : ""}</p>` : ""}
       <footer><code>${esc(r.id)}</code>${r.lang ? ` · ${esc(r.lang)}` : ""}
       ${r.testimonial ? `<span class="q">Quotable as ${esc(r.display_name || "Anonymous")}${r.display_title ? `, ${esc(r.display_title)}` : ""}</span><button type="button" class="ghost small" data-feature="${esc(r.id)}" aria-pressed="${r.featured ? "true" : "false"}">${r.featured ? "Featured" : "Feature"}</button>` : `<span class="q no">Not for quoting</span>`}</footer>
     </article>`;
-  }).join("") : `<p class="lede">Nothing matches these filters.</p>`;
+  }).join("") : data.rows.length ? `<p class="lede">Nothing matches these filters.</p>` : "";
 }
 
 document.addEventListener("change", (e) => { if (e.target.closest(".toolbar")) render(); });

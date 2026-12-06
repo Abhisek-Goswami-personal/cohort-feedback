@@ -157,3 +157,59 @@ test("public testimonials show only featured, consented answers", async () => {
   assert.equal(t.testimonials[0].display_name, "Asha");
   assert.equal(t.testimonials[0].id, undefined, "no receipt IDs in public");
 });
+
+// ---------- Your own questions (FORM_CONFIG.fields) ----------
+import { validateExtra, fieldsOf } from "../src/validate.js";
+const OWN = { ...CONFIG, fields: [
+  { id: "found_us", label: "How did you hear about us?", type: "choice", options: ["A friend", "LinkedIn", "Search"], required: true },
+  { id: "would_pay", label: "Would you recommend it?", type: "yesno" },
+  { id: "team_size", label: "Team size", type: "number", min: 1, max: 500 },
+  { id: "app_only", label: "Only for the app", type: "text", products: ["app"] },
+  { id: "Bad-ID", label: "Ignored", type: "text" },
+  { id: "nochoice", label: "Ignored too", type: "choice" },
+] };
+
+test("own questions: badly formed ones are ignored", () => {
+  assert.deepEqual(fieldsOf(OWN).map((f) => f.id), ["found_us", "would_pay", "team_size", "app_only"]);
+});
+
+test("own questions: required, options, numbers and product scope are checked", () => {
+  assert.ok(validateExtra({}, OWN, "app").errors.x_found_us);
+  assert.ok(validateExtra({ found_us: "A billboard" }, OWN, "app").errors.x_found_us);
+  assert.ok(validateExtra({ found_us: "A friend", team_size: 9999 }, OWN, "app").errors.x_team_size);
+  const ok = validateExtra({ found_us: "LinkedIn", would_pay: "yes", team_size: "12", app_only: " hi ", junk: "x" }, OWN, "app");
+  assert.deepEqual(ok.errors, {});
+  assert.deepEqual(JSON.parse(ok.value), { found_us: "LinkedIn", would_pay: "yes", team_size: 12, app_only: "hi" });
+  assert.equal(JSON.parse(validateExtra({ found_us: "Search", app_only: "x" }, OWN, "website").value).app_only, undefined, "app-only question is skipped for the website");
+});
+
+test("own questions are saved, shown to the owner and exported as x_ columns", async () => {
+  const e = env({ FORM_CONFIG: JSON.stringify(OWN), ADMIN_TOKEN: "t".repeat(32) });
+  const bad = await post(e, good);
+  assert.equal(bad.status, 422);
+  const r = await (await post(e, { ...good, extra: { found_us: "A friend", team_size: 3 } })).json();
+  assert.equal(r.ok, true);
+  const auth = { authorization: "Bearer " + "t".repeat(32) };
+  const list = await (await worker.fetch(new Request("https://fb.test/api/admin/responses", { headers: auth }), e)).json();
+  assert.deepEqual(JSON.parse(list.rows[0].extra), { found_us: "A friend", team_size: 3 });
+  const csv = await (await worker.fetch(new Request("https://fb.test/api/admin/responses?format=csv", { headers: auth }), e)).text();
+  assert.ok(csv.split("\r\n")[0].endsWith('"x_found_us","x_would_pay","x_team_size","x_app_only"'));
+  assert.ok(csv.includes('"A friend"'));
+});
+
+test("a database made before own questions gets the extra column by itself", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8").replace("DEFAULT 0,", "DEFAULT 0").replace(/^\s*extra\s+TEXT.*$/m, ""));
+  assert.ok(!db.prepare("PRAGMA table_info(responses)").all().some((c) => c.name === "extra"));
+  const stmt = (sql, args = []) => ({ bind: (...a) => stmt(sql, a), first: async () => db.prepare(sql).get(...args) ?? null, all: async () => ({ results: db.prepare(sql).all(...args) }), run: async () => db.prepare(sql).run(...args) });
+  const e = env({ DB: { prepare: (s) => stmt(s) }, FORM_CONFIG: JSON.stringify(OWN) });
+  const r = await (await post(e, { ...good, extra: { found_us: "Search" } })).json();
+  assert.equal(r.ok, true);
+  assert.ok(db.prepare("PRAGMA table_info(responses)").all().some((c) => c.name === "extra"));
+});
+
+test("own questions named like built-in object properties stay empty unless answered", () => {
+  const c = { ...CONFIG, fields: [{ id: "constructor", label: "C", type: "text" }, { id: "tostring", label: "T", type: "long" }] };
+  assert.equal(validateExtra({}, c, "app").value, null);
+  assert.deepEqual(JSON.parse(validateExtra({ constructor: "yes" }, c, "app").value), { constructor: "yes" });
+});
