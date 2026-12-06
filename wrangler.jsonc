@@ -18,7 +18,7 @@
     {
       "binding": "DB",
       "database_name": "cohort-feedback",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_id": "8c91d166-27e0-4172-b9fb-808f5904d3c3",
       "migrations_dir": "migrations"
     }
   ],
