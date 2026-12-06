@@ -1,0 +1,34 @@
+// Cohort Feedback on Cloudflare Workers + D1. See README.md for setup.
+// Secrets (never here): npx wrangler secret put HASH_SALT
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cohort-feedback",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-29",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cohort-feedback",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "COHORT_SIZE": "20",
+    "RATE_MAX": "5",
+    "RATE_WINDOW": "10",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "FORM_CONFIG": "{\"title\": \"How was Haq?\", \"intro\": \"Tell us how it went. It takes about a minute, and it shapes the next release.\", \"privacy\": \"Answers are kept to improve Haq and are never sold or shared. Ask for deletion with your receipt in Haq's Discussions.\", \"products\": [{\"id\": \"app\", \"label\": \"The Haq app\", \"pages\": [{\"id\": \"home\", \"label\": \"Home\"}, {\"id\": \"report\", \"label\": \"Report\"}, {\"id\": \"sos\", \"label\": \"SOS\"}, {\"id\": \"schemes\", \"label\": \"Schemes\"}, {\"id\": \"compliance\", \"label\": \"Compliance: privacy notice check\"}, {\"id\": \"map\", \"label\": \"Compliance: compliance mapping\"}, {\"id\": \"breach\", \"label\": \"Compliance: cyber breach report\"}, {\"id\": \"community\", \"label\": \"Community\"}, {\"id\": \"languages\", \"label\": \"Languages\"}]}, {\"id\": \"website\", \"label\": \"The website\", \"pages\": [{\"id\": \"haq\", \"label\": \"Haq home page\"}, {\"id\": \"kb\", \"label\": \"Knowledge base\"}, {\"id\": \"guide\", \"label\": \"A user guide\"}, {\"id\": \"roadmap\", \"label\": \"Roadmap\"}, {\"id\": \"whats-new\", \"label\": \"What's new\"}, {\"id\": \"docs\", \"label\": \"Developer docs\"}, {\"id\": \"portfolio\", \"label\": \"Portfolio\"}]}]}"
+  },
+  "workers_dev": true
+}

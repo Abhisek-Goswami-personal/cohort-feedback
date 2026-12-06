@@ -1,0 +1,148 @@
+# Cohort Feedback
+
+A tiny feedback tracker that collects responses in **cohorts of 20**. When a cohort fills up, the next one starts by itself, so you can test a release with 20 people, read what they said, ship a fix, and start the next round.
+
+Plain white and grey, no frameworks, no tracking. It runs on **Cloudflare Workers** with a **D1** database, both on the free plan, and only you can see the responses.
+
+Made for [Haq](https://abhisek-goswami.com/haq/), free for anyone to use under the MIT licence.
+
+## What people answer
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| Who are you? | yes | A user, a developer, a lawyer or legal aid, business or compliance, or prefer not to say |
+| What did you review? | yes | A product from your config, and optionally which part |
+| How did you find it? | yes | 1 Poor, 2 Fair, 3 Good, 4 Very good, 5 Excellent |
+| What worked well? / What should change? | no | Up to 2,000 characters each |
+| Did you spot a legal error? | lawyers only | The law or section, and an official `https://` source |
+| You used it on | no | Phone, tablet or computer |
+| Can we quote this as a testimonial? | yes | Yes or no. With yes: a name and title to show, or "Anonymous" |
+| Consent to store the answers | yes | Without it, nothing is saved |
+
+Each response gets a **receipt** (like `cf_k3x9q2m7`), so a person can ask you to delete their answers later.
+
+## What it never stores
+
+- **IP addresses.** Rate limiting uses a salted SHA-256 hash of the IP that changes every day and is deleted after 24 hours.
+- **Cookies or trackers.** The form sends nothing until "Send feedback".
+- **Names**, unless the person agreed to be quoted and typed one.
+
+The browser language (like `en-IN`) is saved to help with translations, and the form says so.
+
+## Set it up (about 10 minutes)
+
+You need a Cloudflare account and Node.js 18 or newer.
+
+1. **Get the code.** Fork or download this repository, then run `npm install -g wrangler`, followed by `wrangler login`.
+2. **Create the database.**
+   ```bash
+   wrangler d1 create cohort-feedback
+   ```
+   Copy the `database_id` it prints into `wrangler.jsonc`, replacing `REPLACE_WITH_YOUR_D1_DATABASE_ID`.
+3. **Create the tables.**
+   ```bash
+   npm run db:init:remote
+   ```
+4. **Set the secret salt** for rate limiting (any long random text):
+   ```bash
+   wrangler secret put HASH_SALT
+   ```
+5. **Describe your products** in `FORM_CONFIG` in `wrangler.jsonc` (see below).
+6. **Deploy.**
+   ```bash
+   npm run deploy
+   ```
+   The form is live at `https://cohort-feedback.<your-subdomain>.workers.dev`. To use your own domain, add a route in `wrangler.jsonc`, for example `"routes": [{ "pattern": "feedback.example.com", "custom_domain": true }]`.
+
+### Lock the owner view with Cloudflare Access
+
+The responses page (`/admin`) and its API (`/api/admin/*`) are only for you. Cloudflare Access asks for your email and a one-time code. The Worker also checks Access's signed token itself, and with Access not set up, the owner view stays off.
+
+1. In the Cloudflare dashboard, open **Zero Trust → Access → Applications → Add an application → Self-hosted**.
+2. Name it *Cohort Feedback admin*. Add two paths on your feedback domain: `/admin` and `/api/admin/*`.
+3. Add a policy: **Allow**, with **Emails** set to your own email address.
+4. Save, then copy the application's **Audience (AUD) tag**.
+5. In `wrangler.jsonc`, set `ACCESS_TEAM_DOMAIN` to your team domain, like `yourteam.cloudflareaccess.com`, and `ACCESS_AUD` to the AUD tag. Deploy again.
+
+Open `/admin`, sign in, and you see every cohort with its average rating, all responses with filters, legal errors in red, and a CSV download. **Feature** a quotable response to add it to the public testimonials feed.
+
+## Configure
+
+All settings are `vars` in `wrangler.jsonc`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `COHORT_SIZE` | `20` | Responses per cohort |
+| `RATE_MAX` | `5` | Most responses from one person… |
+| `RATE_WINDOW` | `10` | …within this many minutes |
+| `ACCESS_TEAM_DOMAIN` | empty | Your Cloudflare Access team domain |
+| `ACCESS_AUD` | empty | Your Access application's AUD tag |
+| `FORM_CONFIG` | see below | Title, intro, privacy line and products, as JSON |
+
+`FORM_CONFIG` example:
+
+```json
+{
+  "title": "How was Haq?",
+  "intro": "Tell us how it went. It takes about a minute.",
+  "privacy": "Answers are kept to improve Haq and are never sold or shared.",
+  "products": [
+    { "id": "app", "label": "The Haq app", "pages": [{ "id": "report", "label": "Report" }] },
+    { "id": "website", "label": "The website", "pages": [] }
+  ]
+}
+```
+
+### Link to it with the product filled in
+
+Add `?product=` and `&page=` with your config's IDs:
+
+```
+https://feedback.example.com/?product=app&page=report
+```
+
+## Show testimonials on your site
+
+`GET /api/testimonials` returns only responses where the person said yes **and** you pressed **Feature**: name or "Anonymous", title, role, rating, what worked well, and the month. No receipts, no exact dates. Add `?product=app` to filter. It allows cross-origin requests, so any site can show them.
+
+## API
+
+| Method and path | Who | What |
+| --- | --- | --- |
+| `GET /api/config` | anyone | Form settings, and the cohort being filled: `{ cohort, filled, size, total }` |
+| `POST /api/feedback` | anyone, same site | Saves a response. Returns `{ id, cohort, seq, size, complete }`, or `422` with field errors, or `429` when rate limited |
+| `GET /api/testimonials` | anyone | Featured, consented testimonials |
+| `GET /api/admin/responses` | owner | All responses and cohort summaries. `?cohort=2` to filter, `&format=csv` for a spreadsheet |
+| `POST /api/admin/feature` | owner | `{ id, featured }` adds or removes a testimonial from the public feed |
+
+## Develop and test
+
+```bash
+npm test                  # 16 tests: validation, cohorts, rate limits, Access, testimonials
+npm run db:init           # local database
+npm run dev               # http://localhost:8787
+```
+
+The tests run the real Worker against an in-memory SQLite database shaped like D1, so the cohort numbering is tested in SQL, not just in JavaScript.
+
+## Delete a response
+
+Someone sends you their receipt? Run:
+
+```bash
+wrangler d1 execute cohort-feedback --remote --command "DELETE FROM responses WHERE id = 'cf_k3x9q2m7'"
+```
+
+## Security
+
+- Strict Content Security Policy with no inline scripts or styles, HSTS, `frame-ancestors 'none'`, and no third-party requests.
+- Posts must come from the same site, as JSON, under 12 KB.
+- Text is trimmed, capped, and cleaned of control and direction-changing characters. The admin view escapes everything, and the CSV export defuses spreadsheet formulas.
+- A hidden field catches simple bots, which get a quiet "thanks" and nothing is saved.
+- The owner API fails closed and checks the Access token's signature, audience, issuer and expiry.
+
+Found a problem? Open an issue, or for anything sensitive, email the address on [abhisek-goswami.com](https://abhisek-goswami.com).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

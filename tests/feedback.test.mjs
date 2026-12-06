@@ -1,0 +1,142 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { validate, nextSlot, receiptId, toCsv } from "../src/validate.js";
+import worker from "../src/worker.js";
+
+const CONFIG = { products: [{ id: "app", label: "App", pages: [{ id: "report", label: "Report" }] }, { id: "website", label: "Website", pages: [] }] };
+const good = { role: "user", product: "app", page: "report", rating: 4, testimonial: "no", consent: true };
+
+test("a complete answer passes", () => {
+  const r = validate(good, CONFIG);
+  assert.equal(r.ok, true);
+  assert.equal(r.value.rating, 4);
+  assert.equal(r.value.testimonial, 0);
+});
+
+test("required fields are named when missing", () => {
+  const r = validate({}, CONFIG);
+  assert.equal(r.ok, false);
+  for (const k of ["role", "product", "rating", "testimonial", "consent"]) assert.ok(r.errors[k], k);
+});
+
+test("ratings outside 1 to 5 and unknown products are refused", () => {
+  assert.equal(validate({ ...good, rating: 6 }, CONFIG).ok, false);
+  assert.equal(validate({ ...good, rating: 2.5 }, CONFIG).ok, false);
+  assert.equal(validate({ ...good, product: "evil" }, CONFIG).ok, false);
+  assert.equal(validate({ ...good, page: "nope" }, CONFIG).ok, false);
+});
+
+test("lawyers can report a legal error; only https sources are kept", () => {
+  const ok = validate({ ...good, role: "lawyer", legal_error: "yes", legal_ref: "BNS 79", legal_source: "https://indiacode.nic.in/x" }, CONFIG);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.value.legal_error, 1);
+  const bad = validate({ ...good, role: "lawyer", legal_error: "yes", legal_ref: "BNS 79", legal_source: "javascript:alert(1)" }, CONFIG);
+  assert.equal(bad.ok, false);
+  assert.ok(bad.errors.legal_source);
+  const user = validate({ ...good, legal_error: "yes", legal_ref: "x" }, CONFIG);
+  assert.equal(user.value.legal_error, null, "only lawyers are asked");
+});
+
+test("testimonial names are kept only with consent to quote", () => {
+  assert.equal(validate({ ...good, display_name: "Asha" }, CONFIG).value.display_name, null);
+  assert.equal(validate({ ...good, testimonial: "yes", display_name: "Asha" }, CONFIG).value.display_name, "Asha");
+});
+
+test("text is trimmed, capped and stripped of control and bidi characters", () => {
+  const r = validate({ ...good, liked: "  hi\u0000‮there  " + "x".repeat(5000) }, CONFIG);
+  assert.ok(r.value.liked.startsWith("hithere"));
+  assert.equal(r.value.liked.length, 2000);
+});
+
+test("the honeypot flags bots", () => {
+  assert.equal(validate({ ...good, website: "spam.example" }, CONFIG).spam, true);
+});
+
+test("cohorts of 20: response 21 starts cohort 2", () => {
+  assert.deepEqual(nextSlot(0, 20), { cohort: 1, seq: 1 });
+  assert.deepEqual(nextSlot(19, 20), { cohort: 1, seq: 20 });
+  assert.deepEqual(nextSlot(20, 20), { cohort: 2, seq: 1 });
+  assert.deepEqual(nextSlot(45, 20), { cohort: 3, seq: 6 });
+});
+
+test("receipt IDs look right and differ", () => {
+  const a = receiptId(), b = receiptId();
+  assert.match(a, /^cf_[a-z2-9]{8}$/);
+  assert.notEqual(a, b);
+});
+
+test("CSV quotes everything and defuses spreadsheet formulas", () => {
+  const csv = toCsv([{ a: '=HYPERLINK("x")', b: 'say "hi"' }], ["a", "b"]);
+  assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));
+  assert.ok(csv.includes(`"say ""hi"""`));
+});
+
+// --- The Worker against a real SQLite database shaped like D1 ---------------
+function d1() {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+  const stmt = (sql, args = []) => ({
+    bind: (...a) => stmt(sql, a),
+    first: async () => db.prepare(sql).get(...args) ?? null,
+    all: async () => ({ results: db.prepare(sql).all(...args) }),
+    run: async () => db.prepare(sql).run(...args),
+  });
+  return { prepare: (sql) => stmt(sql) };
+}
+const env = (extra = {}) => ({ DB: d1(), COHORT_SIZE: "20", RATE_MAX: "100", HASH_SALT: "t", FORM_CONFIG: JSON.stringify(CONFIG), ASSETS: { fetch: () => new Response("asset") }, ...extra });
+const post = (e, body, headers = {}) => worker.fetch(new Request("https://fb.test/api/feedback", { method: "POST", headers: { "content-type": "application/json", origin: "https://fb.test", ...headers }, body: JSON.stringify(body) }), e);
+
+test("41 answers fill cohort 1 and 2 and start cohort 3", async () => {
+  const e = env();
+  let last;
+  for (let i = 0; i < 41; i++) last = await (await post(e, good)).json();
+  assert.equal(last.ok, true);
+  assert.equal(last.cohort, 3);
+  assert.equal(last.seq, 1);
+  const st = await (await worker.fetch(new Request("https://fb.test/api/config"), e)).json();
+  assert.deepEqual([st.status.cohort, st.status.filled, st.status.total], [3, 1, 41]);
+});
+
+test("the 20th answer says the cohort is complete", async () => {
+  const e = env();
+  let r;
+  for (let i = 0; i < 20; i++) r = await (await post(e, good)).json();
+  assert.equal(r.complete, true);
+});
+
+test("other sites can't post, and bad input gets 422", async () => {
+  const e = env();
+  assert.equal((await post(e, good, { origin: "https://evil.test" })).status, 403);
+  assert.equal((await post(e, { ...good, rating: 9 })).status, 422);
+});
+
+test("rate limit kicks in", async () => {
+  const e = env({ RATE_MAX: "2" });
+  assert.equal((await post(e, good)).status, 200);
+  assert.equal((await post(e, good)).status, 200);
+  assert.equal((await post(e, good)).status, 429);
+});
+
+test("owner API is off without Access settings, and refuses missing tokens with them", async () => {
+  const off = await worker.fetch(new Request("https://fb.test/api/admin/responses"), env());
+  assert.equal(off.status, 503);
+  const on = await worker.fetch(new Request("https://fb.test/api/admin/responses"), env({ ACCESS_TEAM_DOMAIN: "x.cloudflareaccess.com", ACCESS_AUD: "aud" }));
+  assert.equal(on.status, 401);
+  const forged = await worker.fetch(new Request("https://fb.test/api/admin/responses", { headers: { "cf-access-jwt-assertion": "a.b.c" } }), env({ ACCESS_TEAM_DOMAIN: "x.cloudflareaccess.com", ACCESS_AUD: "aud" }));
+  assert.equal(forged.status, 403);
+});
+
+test("public testimonials show only featured, consented answers", async () => {
+  const e = env();
+  await post(e, { ...good, testimonial: "yes", display_name: "Asha", liked: "Clear" });
+  await post(e, { ...good, testimonial: "no", liked: "Private" });
+  let t = await (await worker.fetch(new Request("https://fb.test/api/testimonials"), e)).json();
+  assert.equal(t.testimonials.length, 0, "nothing until featured");
+  await e.DB.prepare("UPDATE responses SET featured = 1").run();
+  t = await (await worker.fetch(new Request("https://fb.test/api/testimonials"), e)).json();
+  assert.equal(t.testimonials.length, 1);
+  assert.equal(t.testimonials[0].display_name, "Asha");
+  assert.equal(t.testimonials[0].id, undefined, "no receipt IDs in public");
+});

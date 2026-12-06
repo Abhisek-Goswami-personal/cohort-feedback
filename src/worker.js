@@ -1,0 +1,131 @@
+// Cohort Feedback: a tiny feedback tracker on Cloudflare Workers + D1.
+// Public:  GET /api/config, POST /api/feedback, GET /api/testimonials
+// Owner:   GET /api/admin/responses, POST /api/admin/feature (Cloudflare Access only)
+// Everything else is served from ./public.
+import { validate, nextSlot, receiptId, toCsv } from "./validate.js";
+import { verifyAccess } from "./access.js";
+
+const json = (data, status = 200, extra = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra } });
+
+const DEFAULT_CONFIG = {
+  title: "Feedback",
+  intro: "Tell us how it went. It takes about a minute.",
+  privacy: "",
+  products: [{ id: "app", label: "The app", pages: [] }, { id: "website", label: "The website", pages: [] }],
+};
+const config = (env) => {
+  try { return { ...DEFAULT_CONFIG, ...JSON.parse(env.FORM_CONFIG || "{}") }; } catch { return DEFAULT_CONFIG; }
+};
+const size = (env) => Math.max(1, parseInt(env.COHORT_SIZE || "20", 10) || 20);
+
+async function status(env) {
+  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM responses").first();
+  const n = row ? row.n : 0;
+  const s = size(env);
+  // The cohort being filled now, and how many it already has.
+  return { cohort: Math.floor(n / s) + 1, filled: n % s, size: s, total: n };
+}
+
+async function sha256(text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// At most RATE_MAX submissions per RATE_WINDOW minutes from one client. The key
+// is a hash of the IP with a secret salt and today's date, so it can't be reversed
+// and changes every day. Old rows are dropped as we go.
+async function limited(req, env) {
+  const ip = req.headers.get("cf-connecting-ip") || "unknown";
+  const day = new Date().toISOString().slice(0, 10);
+  const key = await sha256(`${ip}|${env.HASH_SALT || "change-me"}|${day}`);
+  const now = Date.now(), win = (parseInt(env.RATE_WINDOW || "10", 10) || 10) * 60e3, max = parseInt(env.RATE_MAX || "5", 10) || 5;
+  await env.DB.prepare("DELETE FROM hits WHERE at < ?").bind(now - 864e5).run();
+  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?").bind(key, now - win).first();
+  if (row && row.n >= max) return true;
+  await env.DB.prepare("INSERT INTO hits (key, at) VALUES (?, ?)").bind(key, now).run();
+  return false;
+}
+
+function sameOrigin(req) {
+  const origin = req.headers.get("origin");
+  return !origin || origin === new URL(req.url).origin;
+}
+
+async function submit(req, env) {
+  if (!sameOrigin(req)) return json({ ok: false, errors: { form: "Send the form from this site." } }, 403);
+  if (!(req.headers.get("content-type") || "").includes("application/json")) return json({ ok: false, errors: { form: "Send the form as JSON." } }, 415);
+  const raw = await req.text();
+  if (raw.length > 12000) return json({ ok: false, errors: { form: "That is too long." } }, 413);
+  let input;
+  try { input = JSON.parse(raw); } catch { return json({ ok: false, errors: { form: "Send the form as JSON." } }, 400); }
+  const res = validate(input, config(env));
+  if (res.spam) return json({ ok: true, id: "cf_received" }); // quietly drop bots
+  if (!res.ok) return json(res, 422);
+  if (await limited(req, env)) return json({ ok: false, errors: { form: "Thanks! You've sent a few already. Try again in a few minutes." } }, 429);
+
+  const v = res.value, id = receiptId(), s = size(env), at = new Date().toISOString();
+  // Cohort and position are worked out inside the INSERT, so two people
+  // sending at the same moment can't get the same slot.
+  await env.DB.prepare(`INSERT INTO responses (id, created_at, cohort, seq, role, product, page, page_other, rating, liked, change,
+      legal_error, legal_ref, legal_source, device, lang, testimonial, display_name, display_title)
+    SELECT ?, ?, (COUNT(*) / ${s}) + 1, (COUNT(*) % ${s}) + 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM responses`)
+    .bind(id, at, v.role, v.product, v.page, v.page_other, v.rating, v.liked, v.change,
+      v.legal_error, v.legal_ref, v.legal_source, v.device, v.lang, v.testimonial, v.display_name, v.display_title).run();
+  const row = await env.DB.prepare("SELECT cohort, seq FROM responses WHERE id = ?").bind(id).first();
+  const slot = row || nextSlot(0, s);
+  return json({ ok: true, id, cohort: slot.cohort, seq: slot.seq, size: s, complete: slot.seq === s });
+}
+
+const COLUMNS = ["id", "created_at", "cohort", "seq", "role", "product", "page", "page_other", "rating", "liked", "change",
+  "legal_error", "legal_ref", "legal_source", "device", "lang", "testimonial", "display_name", "display_title", "featured"];
+
+async function adminList(req, env, url) {
+  const where = [], args = [];
+  const cohort = parseInt(url.searchParams.get("cohort") || "", 10);
+  if (cohort > 0) { where.push("cohort = ?"); args.push(cohort); }
+  const rows = (await env.DB.prepare(`SELECT ${COLUMNS.join(", ")} FROM responses ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY created_at DESC LIMIT 5000`).bind(...args).all()).results || [];
+  if (url.searchParams.get("format") === "csv") {
+    return new Response(toCsv(rows, COLUMNS), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="feedback${cohort > 0 ? "-cohort-" + cohort : ""}.csv"`, "cache-control": "no-store" } });
+  }
+  const cohorts = (await env.DB.prepare("SELECT cohort, COUNT(*) AS n, ROUND(AVG(rating), 2) AS avg, SUM(testimonial) AS quotes, MIN(created_at) AS started, MAX(created_at) AS last FROM responses GROUP BY cohort ORDER BY cohort DESC").all()).results || [];
+  return json({ ok: true, status: await status(env), cohorts, rows, config: config(env) });
+}
+
+async function feature(req, env) {
+  if (!sameOrigin(req)) return json({ ok: false }, 403);
+  let b; try { b = await req.json(); } catch { return json({ ok: false }, 400); }
+  if (!/^cf_[a-z2-9]{8}$/.test(String(b.id))) return json({ ok: false }, 400);
+  await env.DB.prepare("UPDATE responses SET featured = ? WHERE id = ? AND testimonial = 1").bind(b.featured ? 1 : 0, b.id).run();
+  return json({ ok: true });
+}
+
+// Testimonials the owner has featured, from people who said yes. No IDs, no dates beyond the month.
+async function testimonials(env, url) {
+  const product = url.searchParams.get("product");
+  const rows = (await env.DB.prepare(`SELECT display_name, display_title, role, product, rating, liked, substr(created_at, 1, 7) AS month
+      FROM responses WHERE testimonial = 1 AND featured = 1 ${product ? "AND product = ?" : ""} ORDER BY created_at DESC LIMIT 50`)
+    .bind(...(product ? [product] : [])).all()).results || [];
+  return json({ ok: true, testimonials: rows.map((r) => ({ ...r, display_name: r.display_name || "Anonymous" })) }, 200, { "access-control-allow-origin": "*", "cache-control": "public, max-age=300" });
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    try {
+      if (url.pathname === "/api/config" && req.method === "GET") return json({ ok: true, config: config(env), status: await status(env) });
+      if (url.pathname === "/api/feedback" && req.method === "POST") return await submit(req, env);
+      if (url.pathname === "/api/testimonials" && req.method === "GET") return await testimonials(env, url);
+      if (url.pathname.startsWith("/api/admin/")) {
+        const who = await verifyAccess(req, env);
+        if (!who.ok) return json({ ok: false, error: who.error }, who.status);
+        if (url.pathname === "/api/admin/responses" && req.method === "GET") return await adminList(req, env, url);
+        if (url.pathname === "/api/admin/feature" && req.method === "POST") return await feature(req, env);
+      }
+      if (url.pathname.startsWith("/api/")) return json({ ok: false, error: "Not found" }, 404);
+      return env.ASSETS.fetch(req);
+    } catch (e) {
+      return json({ ok: false, errors: { form: "Something went wrong on our side. Please try again." } }, 500);
+    }
+  },
+};

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Feedback</title>
+<meta name="description" content="Tell us how it went. About a minute.">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1d1f'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h6' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <p class="cohort" id="cohort" hidden><span class="dot" aria-hidden="true"></span><span id="cohort-text"></span></p>
+    <h1 id="title">Feedback</h1>
+    <p class="lede" id="intro">Tell us how it went. It takes about a minute.</p>
+    <div class="meter" id="meter" hidden aria-hidden="true"><span id="meter-fill"></span></div>
+  </header>
+
+  <form id="form" novalidate>
+    <section class="group">
+      <h2 id="role-h">Who are you? <span class="req" aria-label="required">*</span></h2>
+      <div class="seg wrap-seg" role="radiogroup" aria-labelledby="role-h">
+        <label><input type="radio" name="role" value="user"><span>A user</span></label>
+        <label><input type="radio" name="role" value="developer"><span>A developer</span></label>
+        <label><input type="radio" name="role" value="lawyer"><span>A lawyer or legal aid</span></label>
+        <label><input type="radio" name="role" value="business"><span>Business or compliance</span></label>
+        <label><input type="radio" name="role" value="anonymous"><span>Prefer not to say</span></label>
+      </div>
+      <p class="err" data-err="role" hidden></p>
+    </section>
+
+    <section class="group">
+      <h2 id="product-h">What did you review? <span class="req" aria-label="required">*</span></h2>
+      <div class="seg" id="products" role="radiogroup" aria-labelledby="product-h"></div>
+      <p class="err" data-err="product" hidden></p>
+      <div class="field" id="page-wrap" hidden>
+        <label for="page">Which part?</label>
+        <select id="page" name="page"></select>
+        <input type="text" id="page_other" name="page_other" maxlength="120" placeholder="Tell us which page" hidden>
+        <p class="err" data-err="page" hidden></p>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 id="rating-h">How did you find it? <span class="req" aria-label="required">*</span></h2>
+      <div class="scale" role="radiogroup" aria-labelledby="rating-h">
+        <label><input type="radio" name="rating" value="1"><span><b>1</b><small>Poor</small></span></label>
+        <label><input type="radio" name="rating" value="2"><span><b>2</b><small>Fair</small></span></label>
+        <label><input type="radio" name="rating" value="3"><span><b>3</b><small>Good</small></span></label>
+        <label><input type="radio" name="rating" value="4"><span><b>4</b><small>Very good</small></span></label>
+        <label><input type="radio" name="rating" value="5"><span><b>5</b><small>Excellent</small></span></label>
+      </div>
+      <p class="err" data-err="rating" hidden></p>
+    </section>
+
+    <section class="group">
+      <div class="field">
+        <label for="liked">What worked well? <span class="opt">optional</span></label>
+        <textarea id="liked" name="liked" rows="3" maxlength="2000"></textarea>
+      </div>
+      <div class="field">
+        <label for="change">What should change? <span class="opt">optional</span></label>
+        <textarea id="change" name="change" rows="3" maxlength="2000"></textarea>
+      </div>
+    </section>
+
+    <section class="group legal" id="legal" hidden>
+      <h2 id="legal-h">Did you spot a legal error?</h2>
+      <div class="seg" role="radiogroup" aria-labelledby="legal-h">
+        <label><input type="radio" name="legal_error" value="no"><span>No</span></label>
+        <label><input type="radio" name="legal_error" value="yes"><span>Yes</span></label>
+      </div>
+      <div id="legal-more" hidden>
+        <div class="field">
+          <label for="legal_ref">Law or section</label>
+          <input type="text" id="legal_ref" name="legal_ref" maxlength="120" placeholder="For example, BNS Section 79">
+          <p class="err" data-err="legal_ref" hidden></p>
+        </div>
+        <div class="field">
+          <label for="legal_source">Official source <span class="opt">optional</span></label>
+          <input type="url" id="legal_source" name="legal_source" maxlength="500" placeholder="https://">
+          <p class="err" data-err="legal_source" hidden></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 id="device-h">You used it on <span class="opt">optional</span></h2>
+      <div class="seg" role="radiogroup" aria-labelledby="device-h">
+        <label><input type="radio" name="device" value="phone"><span>A phone</span></label>
+        <label><input type="radio" name="device" value="tablet"><span>A tablet</span></label>
+        <label><input type="radio" name="device" value="computer"><span>A computer</span></label>
+      </div>
+    </section>
+
+    <section class="group">
+      <h2 id="quote-h">Can we quote this as a testimonial? <span class="req" aria-label="required">*</span></h2>
+      <div class="seg" role="radiogroup" aria-labelledby="quote-h">
+        <label><input type="radio" name="testimonial" value="yes"><span>Yes</span></label>
+        <label><input type="radio" name="testimonial" value="no"><span>No</span></label>
+      </div>
+      <p class="err" data-err="testimonial" hidden></p>
+      <div id="quote-more" hidden>
+        <div class="field">
+          <label for="display_name">Name to show <span class="opt">optional, or we write "Anonymous"</span></label>
+          <input type="text" id="display_name" name="display_name" maxlength="80" autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="display_title">Role or place <span class="opt">optional</span></label>
+          <input type="text" id="display_title" name="display_title" maxlength="80" placeholder="For example, Student, Kolkata">
+        </div>
+      </div>
+    </section>
+
+    <div class="hp" aria-hidden="true"><label for="website">Website</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+
+    <section class="group consent">
+      <label class="check"><input type="checkbox" name="consent" id="consent"><span>I agree that my answers are stored to improve this product. <span id="privacy-text"></span></span></label>
+      <p class="err" data-err="consent" hidden></p>
+    </section>
+
+    <p class="err form-err" data-err="form" role="alert" hidden></p>
+    <button type="submit" class="send" id="send">Send feedback</button>
+    <p class="fine">We never store your IP address. Your browser language is saved to help with translations.</p>
+  </form>
+
+  <section class="done" id="done" hidden tabindex="-1" aria-live="polite">
+    <div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2>Thank you</h2>
+    <p id="done-text">Your feedback is in.</p>
+    <p class="receipt">Receipt <code id="receipt"></code></p>
+    <p class="fine">Keep the receipt if you may want us to delete your answers later.</p>
+    <button type="button" class="ghost" id="again">Send another</button>
+  </section>
+</main>
+<script src="app.js" type="module"></script>
+</body>
+</html>
