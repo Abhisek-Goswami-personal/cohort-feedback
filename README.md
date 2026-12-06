@@ -164,7 +164,7 @@ https://feedback.example.com/?product=app&page=report
 ## Develop and test
 
 ```bash
-npm test                  # 22 tests: validation, cohorts, rate limits, owner locks, testimonials, your own questions
+npm test                  # 23 tests: validation, cohorts, rate limits, owner locks, testimonials, your own questions
 npm run db:init           # local database
 npm run dev               # http://localhost:8787
 ```
