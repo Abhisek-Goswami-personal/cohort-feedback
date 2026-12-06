@@ -49,6 +49,13 @@ async function load() {
   render();
 }
 
+// Answers to your own questions, labelled from FORM_CONFIG.fields.
+function own(r) {
+  let x = {}; try { x = JSON.parse(r.extra || "{}") || {}; } catch { return ""; }
+  const fields = Array.isArray(data.config.fields) ? data.config.fields : [];
+  return Object.entries(x).map(([k, v]) => `<p><b>${esc((fields.find((f) => f.id === k) || { label: k }).label)}:</b> ${esc(v)}</p>`).join("");
+}
+
 function render() {
   const f = { cohort: $("f-cohort").value, role: $("f-role").value, product: $("f-product").value, quote: $("f-quote").checked, legal: $("f-legal").checked };
   $("csv").dataset.cohort = f.cohort;
@@ -61,6 +68,7 @@ function render() {
       <header><span class="rate" aria-label="${r.rating} of 5">${stars(r.rating)}</span><span class="meta">${esc(ROLE[r.role] || r.role)} · ${esc(label(products, r.product))}${page ? ` · ${esc(page)}` : ""}${r.device ? ` · ${esc(r.device)}` : ""}</span><span class="when">C${r.cohort}·${r.seq} · ${esc(when(r.created_at))}</span></header>
       ${r.liked ? `<p><b>Worked well:</b> ${esc(r.liked)}</p>` : ""}
       ${r.change ? `<p><b>Should change:</b> ${esc(r.change)}</p>` : ""}
+      ${own(r)}
       ${r.legal_error ? `<p class="legal"><b>Legal error:</b> ${esc(r.legal_ref || "")}${r.legal_source ? ` · <a href="${esc(r.legal_source)}" target="_blank" rel="noopener noreferrer nofollow">source</a>` : ""}</p>` : ""}
       <footer><code>${esc(r.id)}</code>${r.lang ? ` · ${esc(r.lang)}` : ""}
       ${r.testimonial ? `<span class="q">Quotable as ${esc(r.display_name || "Anonymous")}${r.display_title ? `, ${esc(r.display_title)}` : ""}</span><button type="button" class="ghost small" data-feature="${esc(r.id)}" aria-pressed="${r.featured ? "true" : "false"}">${r.featured ? "Featured" : "Feature"}</button>` : `<span class="q no">Not for quoting</span>`}</footer>

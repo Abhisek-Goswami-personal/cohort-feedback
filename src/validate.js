@@ -4,6 +4,39 @@
 export const ROLES = ["user", "developer", "lawyer", "business", "anonymous"];
 export const DEVICES = ["phone", "tablet", "computer"];
 export const LIMITS = { short: 120, long: 2000, url: 500 };
+export const FIELD_TYPES = ["text", "long", "choice", "yesno", "scale", "number"];
+const FIELD_ID = /^[a-z][a-z0-9_]{1,30}$/;
+
+// Your own questions from FORM_CONFIG.fields, kept only if they are well formed.
+export function fieldsOf(config) {
+  return (Array.isArray(config.fields) ? config.fields : []).filter((f) => f && FIELD_ID.test(f.id) && FIELD_TYPES.includes(f.type) && f.label
+    && (f.type !== "choice" || (Array.isArray(f.options) && f.options.length))).slice(0, 20);
+}
+
+// Answers to your own questions: { ok, value (JSON text or null), errors }.
+export function validateExtra(input, config, product) {
+  const errors = {}, out = {};
+  const given = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  for (const f of fieldsOf(config)) {
+    if (Array.isArray(f.products) && f.products.length && !f.products.includes(product)) continue;
+    const raw = given[f.id];
+    let v = null;
+    if (f.type === "text") v = clean(raw, LIMITS.short);
+    else if (f.type === "long") v = clean(raw, LIMITS.long);
+    else if (f.type === "choice") v = f.options.map(String).includes(String(raw)) ? String(raw) : null;
+    else if (f.type === "yesno") v = raw === "yes" || raw === "no" ? raw : null;
+    else if (f.type === "scale") { const n = Number(raw); v = Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; }
+    else if (f.type === "number") {
+      const n = raw === "" || raw === null || raw === undefined ? NaN : Number(raw);
+      const lo = Number.isFinite(f.min) ? f.min : -1e9, hi = Number.isFinite(f.max) ? f.max : 1e9;
+      v = Number.isFinite(n) && n >= lo && n <= hi ? n : null;
+      if (v === null && !Number.isNaN(n)) errors[`x_${f.id}`] = `Enter a number from ${lo} to ${hi}.`;
+    }
+    if (v === null && f.required && !errors[`x_${f.id}`]) errors[`x_${f.id}`] = f.type === "choice" || f.type === "yesno" || f.type === "scale" ? "Choose an answer." : "Please answer this question.";
+    if (v !== null) out[f.id] = v;
+  }
+  return { errors, value: Object.keys(out).length ? JSON.stringify(out) : null };
+}
 
 const clean = (v, max) => {
   if (v === undefined || v === null) return null;
@@ -62,6 +95,10 @@ export function validate(input, config) {
   v.testimonial = bool(input.testimonial) ? 1 : 0;
   v.display_name = v.testimonial ? clean(input.display_name, 80) : null;
   v.display_title = v.testimonial ? clean(input.display_title, 80) : null;
+
+  const extra = validateExtra(input.extra, config, v.product);
+  Object.assign(errors, extra.errors);
+  v.extra = extra.value;
 
   if (!bool(input.consent)) errors.consent = "Please agree to us storing your answers, or close the form.";
 

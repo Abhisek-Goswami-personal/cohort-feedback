@@ -47,6 +47,51 @@ function showErrors(errors) {
   if (focus) focus.focus({ preventScroll: true });
 }
 
+// ---------- Your own questions (FORM_CONFIG.fields) ----------
+const FIELD_ID = /^[a-z][a-z0-9_]{1,30}$/;
+const ownFields = () => (Array.isArray(cfg.fields) ? cfg.fields : []).filter((f) => f && FIELD_ID.test(f.id) && f.label).slice(0, 20);
+const mark = (f) => (f.required ? ' <span class="req" aria-label="required">*</span>' : ' <span class="opt">optional</span>');
+function fieldHtml(f) {
+  const n = `x_${f.id}`, hint = f.hint ? `<p class="hint">${esc(f.hint)}</p>` : "", err = `<p class="err" data-err="${n}" hidden></p>`;
+  const radios = (opts, cls) => `<div class="seg ${cls}" role="radiogroup" aria-labelledby="${n}-h">${opts.map(([v, l]) => `<label><input type="radio" name="${n}" value="${esc(v)}"><span>${l}</span></label>`).join("")}</div>`;
+  let body = "";
+  if (f.type === "text") body = `<input type="text" id="${n}" name="${n}" maxlength="120" aria-labelledby="${n}-h">`;
+  else if (f.type === "long") body = `<textarea id="${n}" name="${n}" rows="3" maxlength="2000" aria-labelledby="${n}-h"></textarea>`;
+  else if (f.type === "number") body = `<input type="number" inputmode="decimal" id="${n}" name="${n}"${Number.isFinite(f.min) ? ` min="${f.min}"` : ""}${Number.isFinite(f.max) ? ` max="${f.max}"` : ""} aria-labelledby="${n}-h">`;
+  else if (f.type === "yesno") body = radios([["yes", "Yes"], ["no", "No"]], "");
+  else if (f.type === "choice") body = radios((f.options || []).map((o) => [String(o), esc(o)]), (f.options || []).length > 3 ? "two-col" : "");
+  else if (f.type === "scale") body = `<div class="scale" role="radiogroup" aria-labelledby="${n}-h">${[1, 2, 3, 4, 5].map((i) => `<label><input type="radio" name="${n}" value="${i}"><span><b>${i}</b>${f.scale_labels && f.scale_labels[i - 1] ? `<small>${esc(f.scale_labels[i - 1])}</small>` : ""}</span></label>`).join("")}</div>`;
+  else return "";
+  return `<section class="group" data-field="${esc(f.id)}"><h2 id="${n}-h">${esc(f.label)}${mark(f)}</h2>${hint}${body}${err}</section>`;
+}
+function ownAnswers() {
+  const out = {};
+  for (const f of ownFields()) {
+    const sec = form.querySelector(`[data-field="${CSS.escape(f.id)}"]`);
+    if (!sec || sec.hidden) continue;
+    const v = val(`x_${f.id}`);
+    if (v !== "") out[f.id] = v;
+  }
+  return out;
+}
+function showOwn() {
+  for (const f of ownFields()) {
+    const sec = form.querySelector(`[data-field="${CSS.escape(f.id)}"]`);
+    if (sec) sec.hidden = Array.isArray(f.products) && f.products.length > 0 && !f.products.includes(val("product"));
+  }
+}
+// Rename the built-in questions (FORM_CONFIG.questions) and hide optional ones (FORM_CONFIG.hide).
+function relabel() {
+  const where = { role: "#role-h", product: "#product-h", rating: "#rating-h", liked: 'label[for="liked"]', change: 'label[for="change"]', device: "#device-h", quote: "#quote-h" };
+  for (const [k, sel] of Object.entries(where)) {
+    const text = cfg.questions && cfg.questions[k], el = form.querySelector(sel);
+    if (text && el && el.firstChild && el.firstChild.nodeType === 3) el.firstChild.textContent = `${text} `;
+  }
+  const hide = Array.isArray(cfg.hide) ? cfg.hide : [];
+  if (hide.includes("device")) $("device-group").hidden = true;
+  for (const k of ["liked", "change"]) if (hide.includes(k)) $(k).closest(".field").hidden = true;
+}
+
 async function init() {
   try {
     const r = await fetch("/api/config");
@@ -64,6 +109,8 @@ async function init() {
     const a = Object.assign(document.createElement("a"), { href: cfg.privacy_url, target: "_blank", rel: "noopener noreferrer", textContent: cfg.privacy_link || "Privacy notice" });
     $("privacy-text").append(" ", a);
   }
+  $("extra").innerHTML = ownFields().map(fieldHtml).join("");
+  relabel();
   $("products").innerHTML = cfg.products.map((p) => `<label><input type="radio" name="product" value="${esc(p.id)}"><span>${esc(p.label)}</span></label>`).join("");
 
   // Links can pre-fill what was reviewed: ?product=app&page=report
@@ -71,11 +118,11 @@ async function init() {
   const prod = q.get("product"), page = q.get("page");
   const pin = prod && form.querySelector(`[name="product"][value="${CSS.escape(prod)}"]`);
   if (pin) { pin.checked = true; pages(); if (page && [...$("page").options].some((o) => o.value === page)) $("page").value = page; }
-  sync();
+  sync(); showOwn();
 }
 
 form.addEventListener("change", (e) => {
-  if (e.target.name === "product") pages();
+  if (e.target.name === "product") { pages(); showOwn(); }
   sync();
   const g = e.target.closest(".group.bad");
   if (g) { g.classList.remove("bad"); g.querySelectorAll("[data-err]").forEach((x) => (x.hidden = true)); }
@@ -90,7 +137,7 @@ form.addEventListener("submit", async (e) => {
     legal_error: val("role") === "lawyer" ? val("legal_error") || null : null, legal_ref: $("legal_ref").value, legal_source: $("legal_source").value,
     device: val("device") || null, lang: navigator.language || null,
     testimonial: val("testimonial") || null, display_name: $("display_name").value, display_title: $("display_title").value,
-    consent: $("consent").checked, website: $("website").value,
+    consent: $("consent").checked, website: $("website").value, extra: ownAnswers(),
   };
   $("send").disabled = true; $("send").textContent = "Sending…";
   try {
@@ -112,7 +159,7 @@ form.addEventListener("submit", async (e) => {
 });
 
 $("again").addEventListener("click", () => {
-  form.reset(); clearErrors(); sync(); $("page-wrap").hidden = true;
+  form.reset(); clearErrors(); sync(); showOwn(); $("page-wrap").hidden = true;
   $("done").hidden = true; form.hidden = false; window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
