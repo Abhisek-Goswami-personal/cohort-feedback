@@ -207,3 +207,9 @@ test("a database made before own questions gets the extra column by itself", asy
   assert.equal(r.ok, true);
   assert.ok(db.prepare("PRAGMA table_info(responses)").all().some((c) => c.name === "extra"));
 });
+
+test("own questions named like built-in object properties stay empty unless answered", () => {
+  const c = { ...CONFIG, fields: [{ id: "constructor", label: "C", type: "text" }, { id: "tostring", label: "T", type: "long" }] };
+  assert.equal(validateExtra({}, c, "app").value, null);
+  assert.deepEqual(JSON.parse(validateExtra({ constructor: "yes" }, c, "app").value), { constructor: "yes" });
+});

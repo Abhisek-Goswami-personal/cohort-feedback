@@ -19,7 +19,7 @@ export function validateExtra(input, config, product) {
   const given = input && typeof input === "object" && !Array.isArray(input) ? input : {};
   for (const f of fieldsOf(config)) {
     if (Array.isArray(f.products) && f.products.length && !f.products.includes(product)) continue;
-    const raw = given[f.id];
+    const raw = Object.prototype.hasOwnProperty.call(given, f.id) ? given[f.id] : undefined; // never read inherited names like "constructor"
     let v = null;
     if (f.type === "text") v = clean(raw, LIMITS.short);
     else if (f.type === "long") v = clean(raw, LIMITS.long);
