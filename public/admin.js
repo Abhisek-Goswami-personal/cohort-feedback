@@ -1,23 +1,40 @@
-// Owner view. Reachable only through Cloudflare Access; the Worker checks the token too.
+// Owner view. Locked by Cloudflare Access or by the ADMIN_TOKEN password; the Worker checks either way.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const ROLE = { user: "User", developer: "Developer", lawyer: "Lawyer or legal aid", business: "Business", anonymous: "Anonymous" };
 let data = null;
+const TOKEN = "cf.admin";
+const token = () => { try { return sessionStorage.getItem(TOKEN) || ""; } catch { return ""; } };
+const api = (path, opts = {}) => {
+  const t = token();
+  return fetch(path, { credentials: "same-origin", ...opts, headers: { ...(opts.headers || {}), ...(t ? { authorization: `Bearer ${t}` } : {}) } });
+};
 
 const label = (list, id) => (list.find((x) => x.id === id) || { label: id || "" }).label;
 const when = (iso) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const stars = (n) => "●".repeat(n) + "○".repeat(5 - n);
 
 async function load() {
+  $("error").hidden = true;
   try {
-    const r = await fetch("/api/admin/responses", { credentials: "same-origin" });
+    const r = await api("/api/admin/responses");
     const d = await r.json();
-    if (!d.ok) throw new Error(d.error || "Couldn't load.");
+    if (!d.ok) {
+      if (d.mode === "token" && (r.status === 401 || r.status === 429)) {
+        if (token()) { try { sessionStorage.removeItem(TOKEN); } catch {} }
+        $("login").hidden = false; $("logout").hidden = true;
+        if (r.status === 429 || $("pw").value) throw new Error(d.error);
+        $("now").textContent = "Locked";
+        return;
+      }
+      throw new Error(d.error || "Couldn't load.");
+    }
     data = d;
   } catch (e) {
-    $("error").textContent = e.message; $("error").hidden = false; $("now").textContent = "Not signed in";
+    $("error").textContent = e.message; $("error").hidden = false; $("now").textContent = "Locked";
     return;
   }
+  $("login").hidden = true; $("pw").value = ""; $("tools").hidden = false; $("logout").hidden = !token();
   const st = data.status;
   $("now").textContent = `Cohort ${st.cohort} · ${st.filled} of ${st.size} · ${st.total} in all`;
   $("f-cohort").innerHTML = `<option value="">All</option>${data.cohorts.map((c) => `<option value="${c.cohort}">Cohort ${c.cohort}</option>`).join("")}`;
@@ -32,7 +49,7 @@ async function load() {
 
 function render() {
   const f = { cohort: $("f-cohort").value, role: $("f-role").value, product: $("f-product").value, quote: $("f-quote").checked, legal: $("f-legal").checked };
-  $("csv").href = `/api/admin/responses?format=csv${f.cohort ? `&cohort=${f.cohort}` : ""}`;
+  $("csv").dataset.cohort = f.cohort;
   const rows = data.rows.filter((r) => (!f.cohort || String(r.cohort) === f.cohort) && (!f.role || r.role === f.role) && (!f.product || r.product === f.product) && (!f.quote || r.testimonial) && (!f.legal || r.legal_error));
   const products = data.config.products;
   $("list").innerHTML = rows.length ? rows.map((r) => {
@@ -54,8 +71,25 @@ $("cohorts").addEventListener("click", (e) => { const c = e.target.closest("[dat
 $("list").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-feature]"); if (!b) return;
   const on = b.getAttribute("aria-pressed") !== "true";
-  const r = await fetch("/api/admin/feature", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: b.dataset.feature, featured: on }) });
+  const r = await api("/api/admin/feature", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: b.dataset.feature, featured: on }) });
   if ((await r.json()).ok) { const row = data.rows.find((x) => x.id === b.dataset.feature); row.featured = on ? 1 : 0; render(); }
+});
+
+$("login").addEventListener("submit", (e) => {
+  e.preventDefault();
+  try { sessionStorage.setItem(TOKEN, $("pw").value.trim()); } catch {}
+  load();
+});
+$("logout").addEventListener("click", () => { try { sessionStorage.removeItem(TOKEN); } catch {} location.reload(); });
+$("csv").addEventListener("click", async () => {
+  const c = $("csv").dataset.cohort || "";
+  const r = await api(`/api/admin/responses?format=csv${c ? `&cohort=${c}` : ""}`);
+  if (!r.ok) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = `feedback${c ? `-cohort-${c}` : ""}.csv`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
 load();

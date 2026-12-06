@@ -38,3 +38,27 @@ export async function verifyAccess(req, env) {
     return { ok: false, status: 403, error: "Access token not valid." };
   }
 }
+
+// Password option, for when Cloudflare Access isn't available. Set a secret
+// ADMIN_TOKEN (at least 32 characters) and the owner view asks for it. The
+// browser sends it as "Authorization: Bearer ...". Compared in constant time.
+async function digest(text) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+
+export async function verifyToken(req, env) {
+  const want = env.ADMIN_TOKEN || "";
+  const got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!got) return { ok: false, status: 401, error: "Enter the admin password." };
+  const [a, b] = await Promise.all([digest(got), digest(want)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0 ? { ok: true } : { ok: false, status: 401, error: "That password isn't right." };
+}
+
+// Access wins when it's set up; otherwise the password; otherwise the owner view is off.
+export function ownerMode(env) {
+  if (env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) return "access";
+  if ((env.ADMIN_TOKEN || "").length >= 32) return "token";
+  return "off";
+}

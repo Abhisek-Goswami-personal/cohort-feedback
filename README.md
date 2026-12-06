@@ -54,9 +54,19 @@ You need a Cloudflare account and Node.js 18 or newer.
    ```
    The form is live at `https://cohort-feedback.<your-subdomain>.workers.dev`. To use your own domain, add a route in `wrangler.jsonc`, for example `"routes": [{ "pattern": "feedback.example.com", "custom_domain": true }]`.
 
-### Lock the owner view with Cloudflare Access
+### Lock the owner view
 
-The responses page (`/admin`) and its API (`/api/admin/*`) are only for you. Cloudflare Access asks for your email and a one-time code. The Worker also checks Access's signed token itself, and with Access not set up, the owner view stays off.
+The responses page (`/admin`) and its API (`/api/admin/*`) are only for you. Pick one of two locks. With neither set up, the owner view stays off.
+
+**Option A: a password (no card needed).**
+
+1. Make a long random password, for example with `openssl rand -hex 32`. Keep it in your password manager.
+2. Add it as a **secret** named `ADMIN_TOKEN`: `npx wrangler secret put ADMIN_TOKEN`, or in the dashboard under **Settings → Variables and secrets → Add → Secret**. It must be at least 32 characters.
+3. Open `/admin` and enter it. It stays in that browser tab only, and closing the tab signs you out.
+
+After 10 wrong tries in 15 minutes, that visitor is locked out until the window passes.
+
+**Option B: Cloudflare Access (stronger).** Access asks for your email and a one-time code before the page even loads, and the Worker checks Access's signed token too. Zero Trust's free plan may ask for a card. If both options are set, Access is used.
 
 1. In the Cloudflare dashboard, open **Zero Trust → Access → Applications → Add an application → Self-hosted**.
 2. Name it *Cohort Feedback admin*. Add two paths on your feedback domain: `/admin` and `/api/admin/*`.
@@ -75,6 +85,7 @@ All settings are `vars` in `wrangler.jsonc`.
 | `COHORT_SIZE` | `20` | Responses per cohort |
 | `RATE_MAX` | `5` | Most responses from one person… |
 | `RATE_WINDOW` | `10` | …within this many minutes |
+| `ADMIN_TOKEN` | secret | Password for the owner view (option A), 32+ characters |
 | `ACCESS_TEAM_DOMAIN` | empty | Your Cloudflare Access team domain |
 | `ACCESS_AUD` | empty | Your Access application's AUD tag |
 | `FORM_CONFIG` | see below | Title, intro, privacy line and products, as JSON |
@@ -118,7 +129,7 @@ https://feedback.example.com/?product=app&page=report
 ## Develop and test
 
 ```bash
-npm test                  # 16 tests: validation, cohorts, rate limits, Access, testimonials
+npm test                  # 18 tests: validation, cohorts, rate limits, owner locks, testimonials
 npm run db:init           # local database
 npm run dev               # http://localhost:8787
 ```
@@ -139,7 +150,7 @@ wrangler d1 execute cohort-feedback --remote --command "DELETE FROM responses WH
 - Posts must come from the same site, as JSON, under 12 KB.
 - Text is trimmed, capped, and cleaned of control and direction-changing characters. The admin view escapes everything, and the CSV export defuses spreadsheet formulas.
 - A hidden field catches simple bots, which get a quiet "thanks" and nothing is saved.
-- The owner API fails closed and checks the Access token's signature, audience, issuer and expiry.
+- The owner API fails closed. With Access, it checks the token's signature, audience, issuer and expiry. With a password, it compares in constant time and locks out a visitor after 10 wrong tries in 15 minutes.
 
 Found a problem? Open an issue, or for anything sensitive, email the address on [abhisek-goswami.com](https://abhisek-goswami.com).
 

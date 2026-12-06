@@ -1,9 +1,9 @@
 // Cohort Feedback: a tiny feedback tracker on Cloudflare Workers + D1.
 // Public:  GET /api/config, POST /api/feedback, GET /api/testimonials
-// Owner:   GET /api/admin/responses, POST /api/admin/feature (Cloudflare Access only)
+// Owner:   GET /api/admin/responses, POST /api/admin/feature (Cloudflare Access, or the ADMIN_TOKEN password)
 // Everything else is served from ./public.
 import { validate, nextSlot, receiptId, toCsv } from "./validate.js";
-import { verifyAccess } from "./access.js";
+import { verifyAccess, verifyToken, ownerMode } from "./access.js";
 
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra } });
@@ -35,10 +35,14 @@ async function sha256(text) {
 // At most RATE_MAX submissions per RATE_WINDOW minutes from one client. The key
 // is a hash of the IP with a secret salt and today's date, so it can't be reversed
 // and changes every day. Old rows are dropped as we go.
-async function limited(req, env) {
+async function clientKey(req, env, scope = "") {
   const ip = req.headers.get("cf-connecting-ip") || "unknown";
   const day = new Date().toISOString().slice(0, 10);
-  const key = await sha256(`${ip}|${env.HASH_SALT || "change-me"}|${day}`);
+  return scope + await sha256(`${ip}|${env.HASH_SALT || "change-me"}|${day}`);
+}
+
+async function limited(req, env) {
+  const key = await clientKey(req, env);
   const now = Date.now(), win = (parseInt(env.RATE_WINDOW || "10", 10) || 10) * 60e3, max = parseInt(env.RATE_MAX || "5", 10) || 5;
   await env.DB.prepare("DELETE FROM hits WHERE at < ?").bind(now - 864e5).run();
   const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?").bind(key, now - win).first();
@@ -80,6 +84,20 @@ async function submit(req, env) {
 const COLUMNS = ["id", "created_at", "cohort", "seq", "role", "product", "page", "page_other", "rating", "liked", "change",
   "legal_error", "legal_ref", "legal_source", "device", "lang", "testimonial", "display_name", "display_title", "featured"];
 
+// Owner check. With the password option, wrong guesses are counted per client:
+// 10 in 15 minutes and that client is locked out until the window passes.
+async function owner(req, env) {
+  const mode = ownerMode(env);
+  if (mode === "off") return { ok: false, status: 503, error: "The owner view is off. Set ADMIN_TOKEN, or ACCESS_TEAM_DOMAIN and ACCESS_AUD (see the README)." };
+  if (mode === "access") return verifyAccess(req, env);
+  const key = await clientKey(req, env, "admin:"), now = Date.now(), win = 15 * 60e3;
+  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?").bind(key, now - win).first();
+  if (row && row.n >= 10) return { ok: false, status: 429, error: "Too many wrong tries. Wait 15 minutes." };
+  const who = await verifyToken(req, env);
+  if (!who.ok && req.headers.get("authorization")) await env.DB.prepare("INSERT INTO hits (key, at) VALUES (?, ?)").bind(key, now).run();
+  return who;
+}
+
 async function adminList(req, env, url) {
   const where = [], args = [];
   const cohort = parseInt(url.searchParams.get("cohort") || "", 10);
@@ -117,8 +135,8 @@ export default {
       if (url.pathname === "/api/feedback" && req.method === "POST") return await submit(req, env);
       if (url.pathname === "/api/testimonials" && req.method === "GET") return await testimonials(env, url);
       if (url.pathname.startsWith("/api/admin/")) {
-        const who = await verifyAccess(req, env);
-        if (!who.ok) return json({ ok: false, error: who.error }, who.status);
+        const who = await owner(req, env);
+        if (!who.ok) return json({ ok: false, error: who.error, mode: ownerMode(env) }, who.status);
         if (url.pathname === "/api/admin/responses" && req.method === "GET") return await adminList(req, env, url);
         if (url.pathname === "/api/admin/feature" && req.method === "POST") return await feature(req, env);
       }

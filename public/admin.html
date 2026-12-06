@@ -18,15 +18,23 @@
   </header>
   <p class="err" id="error" role="alert" hidden></p>
 
+  <form class="group login" id="login" hidden>
+    <label for="pw">Admin password</label>
+    <input id="pw" type="password" autocomplete="current-password" required minlength="32" spellcheck="false">
+    <button type="submit" class="send">Open responses</button>
+    <p class="hint">Kept only in this tab. Closing it signs you out.</p>
+  </form>
+
   <section class="cards" id="cohorts" aria-label="Cohorts"></section>
 
-  <section class="group toolbar">
+  <section class="group toolbar" id="tools" hidden>
     <label for="f-cohort">Cohort</label><select id="f-cohort"><option value="">All</option></select>
     <label for="f-role">Who</label><select id="f-role"><option value="">Everyone</option><option value="user">Users</option><option value="developer">Developers</option><option value="lawyer">Lawyers</option><option value="business">Business</option><option value="anonymous">Anonymous</option></select>
     <label for="f-product">Product</label><select id="f-product"><option value="">All</option></select>
     <label class="check small"><input type="checkbox" id="f-quote"><span>Testimonials only</span></label>
     <label class="check small"><input type="checkbox" id="f-legal"><span>Legal errors only</span></label>
-    <a class="ghost" id="csv" href="/api/admin/responses?format=csv">Download CSV</a>
+    <button type="button" class="ghost" id="csv">Download CSV</button>
+    <button type="button" class="ghost" id="logout" hidden>Sign out</button>
   </section>
 
   <section id="list" aria-live="polite"></section>

@@ -1,5 +1,6 @@
 // Cohort Feedback on Cloudflare Workers + D1. See README.md for setup.
-// Secrets (never here): npx wrangler secret put HASH_SALT
+// Secrets (never here): HASH_SALT, and ADMIN_TOKEN if you use the password option.
+// Add them with `npx wrangler secret put NAME` or in the dashboard under Settings → Variables and secrets.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cohort-feedback",
@@ -36,5 +37,6 @@
       "custom_domain": true
     }
   ],
-  "workers_dev": true
+  "workers_dev": true,
+  "preview_urls": false
 }

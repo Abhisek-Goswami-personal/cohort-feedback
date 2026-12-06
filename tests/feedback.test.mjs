@@ -128,6 +128,23 @@ test("owner API is off without Access settings, and refuses missing tokens with 
   assert.equal(forged.status, 403);
 });
 
+test("password option: right token opens, wrong ones are counted and locked out", async () => {
+  const T = "x".repeat(40);
+  const e = env({ ADMIN_TOKEN: T });
+  const get = (t) => worker.fetch(new Request("https://fb.test/api/admin/responses", { headers: t ? { authorization: `Bearer ${t}` } : {} }), e);
+  const none = await get();
+  assert.equal(none.status, 401);
+  assert.equal((await none.json()).mode, "token");
+  assert.equal((await get(T)).status, 200);
+  for (let i = 0; i < 10; i++) assert.equal((await get("wrong")).status, 401);
+  assert.equal((await get(T)).status, 429, "locked after 10 wrong tries");
+});
+
+test("a short ADMIN_TOKEN doesn't switch the owner view on", async () => {
+  const r = await worker.fetch(new Request("https://fb.test/api/admin/responses", { headers: { authorization: "Bearer short" } }), env({ ADMIN_TOKEN: "short" }));
+  assert.equal(r.status, 503);
+});
+
 test("public testimonials show only featured, consented answers", async () => {
   const e = env();
   await post(e, { ...good, testimonial: "yes", display_name: "Asha", liked: "Clear" });

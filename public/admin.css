@@ -9,7 +9,8 @@
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .toolbar>label:not(.check){font-size:14px;font-weight:600;color:var(--soft)}
 .toolbar select{width:auto;min-height:36px;padding:6px 36px 6px 12px;font-size:15px}
-.toolbar .ghost{margin-left:auto;min-height:36px;font-size:15px;text-decoration:none}
+.toolbar #csv{margin-left:auto}
+.toolbar .ghost{min-height:36px;font-size:15px;text-decoration:none}
 .check.small{font-size:14px;align-items:center}
 .check.small>span{padding-left:30px;line-height:22px}
 .resp header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:0 0 8px}
@@ -25,3 +26,7 @@
 .ghost.small{min-height:32px;padding:0 14px;font-size:14px}
 .ghost[aria-pressed="true"]{background:var(--ink);color:var(--card)}
 .resp a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+.login label{display:block;font-size:15px;font-weight:600;margin:0 0 6px}
+.login .send{margin-top:12px}
+.login .hint{font-size:13px;color:var(--soft);margin:10px 0 0}
+[hidden]{display:none!important}
