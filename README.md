@@ -78,6 +78,17 @@ After 10 wrong tries in 15 minutes, that visitor is locked out until the window 
 
 Open `/admin`, sign in, and you see every cohort with its average rating, all responses with filters, legal errors in red, and a CSV download. **Feature** a quotable response to add it to the public testimonials feed.
 
+### Get an email for each new response (optional)
+
+The Worker can email you when someone answers, and again when a cohort is full. It uses Cloudflare's own Email Routing: no mail service, no API key, and Cloudflare only delivers to addresses you have verified, so it cannot mail anyone else. The email has the numbers only (cohort, rating, who answered, what they reviewed, and a flag if a lawyer reported a legal error) and a link to `/admin`. Written answers and names stay in the database.
+
+1. In the Cloudflare dashboard, open your domain → **Email** → **Email Routing**, and enable it. Cloudflare adds the DNS records it needs.
+2. Under **Destination addresses**, add the inbox you want the emails in, and click the link Cloudflare sends you.
+3. In the Worker → **Settings** → **Variables and secrets**, add a **Secret** named `NOTIFY_TO` with that address.
+4. Set `NOTIFY_FROM` in `wrangler.jsonc` to any address on your domain, such as `feedback@your-domain`, and deploy.
+
+Do steps 1 and 2 before you deploy the `send_email` binding: without Email Routing the deploy can fail. Without `NOTIFY_TO`, nothing is sent. At most `NOTIFY_MAX` emails an hour; the "cohort full" email always goes out. To stop the emails, delete the `NOTIFY_TO` secret.
+
 ## Configure
 
 All settings are `vars` in `wrangler.jsonc`.
@@ -90,6 +101,9 @@ All settings are `vars` in `wrangler.jsonc`.
 | `ADMIN_TOKEN` | secret | Password for the owner view (option A), 32+ characters |
 | `ACCESS_TEAM_DOMAIN` | empty | Your Cloudflare Access team domain |
 | `ACCESS_AUD` | empty | Your Access application's AUD tag |
+| `NOTIFY_FROM` | your domain | Sender address for owner emails |
+| `NOTIFY_TO` | secret | Your verified inbox for owner emails; no emails without it |
+| `NOTIFY_MAX` | `12` | Most owner emails an hour |
 | `FORM_CONFIG` | see below | Title, intro, privacy line and products, as JSON |
 
 `FORM_CONFIG` example:
@@ -201,6 +215,7 @@ wrangler d1 execute cohort-feedback --remote --command "DELETE FROM responses WH
 - Posts must come from the same site, as JSON, under 12 KB.
 - Text is trimmed, capped, and cleaned of control and direction-changing characters. The admin view escapes everything, and the CSV export defuses spreadsheet formulas.
 - A hidden field catches simple bots, which get a quiet "thanks" and nothing is saved.
+- Owner emails go only to a verified address, carry no written answers or names, cannot be steered by form input (no header injection), are capped per hour, and never block or fail a saved answer.
 - The owner API fails closed. With Access, it checks the token's signature, audience, issuer and expiry. With a password, it compares in constant time and locks out a visitor after 10 wrong tries in 15 minutes.
 
 Found a problem? Open an issue, or for anything sensitive, email the address on [abhisek-goswami.com](https://abhisek-goswami.com).
