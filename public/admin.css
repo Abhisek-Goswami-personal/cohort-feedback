@@ -26,6 +26,7 @@
 .ghost.small{min-height:32px;padding:0 14px;font-size:14px}
 .ghost[aria-pressed="true"]{background:var(--ink);color:var(--card)}
 .resp a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+.bar-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .login label{display:block;font-size:15px;font-weight:600;margin:0 0 6px}
 .login .send{margin-top:12px}
 .login .hint{font-size:13px;color:var(--soft);margin:10px 0 0}

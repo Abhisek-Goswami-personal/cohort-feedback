@@ -135,7 +135,9 @@ test("password option: right token opens, wrong ones are counted and locked out"
   const none = await get();
   assert.equal(none.status, 401);
   assert.equal((await none.json()).mode, "token");
-  assert.equal((await get(T)).status, 200);
+  const ok = await get(T);
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).mode, "token", "the owner page needs the mode to show Sign out");
   for (let i = 0; i < 10; i++) assert.equal((await get("wrong")).status, 401);
   assert.equal((await get(T)).status, 429, "locked after 10 wrong tries");
 });
@@ -212,4 +214,12 @@ test("own questions named like built-in object properties stay empty unless answ
   const c = { ...CONFIG, fields: [{ id: "constructor", label: "C", type: "text" }, { id: "tostring", label: "T", type: "long" }] };
   assert.equal(validateExtra({}, c, "app").value, null);
   assert.deepEqual(JSON.parse(validateExtra({ constructor: "yes" }, c, "app").value), { constructor: "yes" });
+});
+
+test("Sign out sits in the header, not in the toolbar that hides while there are no responses", () => {
+  const html = readFileSync(new URL("../public/admin.html", import.meta.url), "utf8");
+  const tools = html.slice(html.indexOf('id="tools"'), html.indexOf("</section>", html.indexOf('id="tools"')));
+  const header = html.slice(html.indexOf('<header class="top">'), html.indexOf("</header>"));
+  assert.ok(header.includes('id="logout"'), "Sign out is in the header");
+  assert.ok(!tools.includes('id="logout"'), "Sign out is not inside the toolbar");
 });

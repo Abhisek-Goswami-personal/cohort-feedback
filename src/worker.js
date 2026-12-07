@@ -125,7 +125,7 @@ async function adminList(req, env, url) {
     return new Response(toCsv(flat, cols), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="feedback${cohort > 0 ? "-cohort-" + cohort : ""}.csv"`, "cache-control": "no-store" } });
   }
   const cohorts = (await env.DB.prepare("SELECT cohort, COUNT(*) AS n, ROUND(AVG(rating), 2) AS avg, SUM(testimonial) AS quotes, MIN(created_at) AS started, MAX(created_at) AS last FROM responses GROUP BY cohort ORDER BY cohort DESC").all()).results || [];
-  return json({ ok: true, status: await status(env), cohorts, rows, config: config(env) });
+  return json({ ok: true, mode: ownerMode(env), status: await status(env), cohorts, rows, config: config(env) });
 }
 
 async function feature(req, env) {
