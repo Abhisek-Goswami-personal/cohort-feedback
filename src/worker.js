@@ -2,6 +2,7 @@
 // Public:  GET /api/config, POST /api/feedback, GET /api/testimonials
 // Owner:   GET /api/admin/responses, POST /api/admin/feature (Cloudflare Access, or the ADMIN_TOKEN password)
 // Everything else is served from ./public.
+import { notify } from "./notify.js";
 import { validate, nextSlot, receiptId, toCsv, fieldsOf } from "./validate.js";
 import { verifyAccess, verifyToken, ownerMode } from "./access.js";
 
@@ -56,7 +57,7 @@ function sameOrigin(req) {
   return !origin || origin === new URL(req.url).origin;
 }
 
-async function submit(req, env) {
+async function submit(req, env, ctx) {
   if (!sameOrigin(req)) return json({ ok: false, errors: { form: "Send the form from this site." } }, 403);
   if (!(req.headers.get("content-type") || "").includes("application/json")) return json({ ok: false, errors: { form: "Send the form as JSON." } }, 415);
   const raw = await req.text();
@@ -79,6 +80,10 @@ async function submit(req, env) {
       v.legal_error, v.legal_ref, v.legal_source, v.device, v.lang, v.testimonial, v.display_name, v.display_title, v.extra).run();
   const row = await env.DB.prepare("SELECT cohort, seq FROM responses WHERE id = ?").bind(id).first();
   const slot = row || nextSlot(0, s);
+  // Tell the owner, after the answer is saved and without making the sender wait.
+  const mail = notify(env, { id, cohort: slot.cohort, seq: slot.seq, size: s, rating: v.rating, role: v.role, product: v.product,
+    page: v.page || v.page_other, legal_error: v.legal_error === 1, admin: `${new URL(req.url).origin}/admin` });
+  if (ctx && ctx.waitUntil) ctx.waitUntil(mail);
   return json({ ok: true, id, cohort: slot.cohort, seq: slot.seq, size: s, complete: slot.seq === s });
 }
 
@@ -146,11 +151,11 @@ async function testimonials(env, url) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
       if (url.pathname === "/api/config" && req.method === "GET") return json({ ok: true, config: config(env), status: await status(env) });
-      if (url.pathname === "/api/feedback" && req.method === "POST") return await submit(req, env);
+      if (url.pathname === "/api/feedback" && req.method === "POST") return await submit(req, env, ctx);
       if (url.pathname === "/api/testimonials" && req.method === "GET") return await testimonials(env, url);
       if (url.pathname.startsWith("/api/admin/")) {
         const who = await owner(req, env);

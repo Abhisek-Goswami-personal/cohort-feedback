@@ -223,3 +223,49 @@ test("Sign out sits in the header, not in the toolbar that hides while there are
   assert.ok(header.includes('id="logout"'), "Sign out is in the header");
   assert.ok(!tools.includes('id="logout"'), "Sign out is not inside the toolbar");
 });
+
+// Owner emails
+import { notify, notifyText, notifyMime } from "../src/notify.js";
+function fakeDb() {
+  const hits = [];
+  return {
+    hits,
+    prepare(sql) {
+      return { bind(...a) { return {
+        first: async () => ({ n: hits.filter((h) => h > a[0]).length }),
+        run: async () => { if (/INSERT/.test(sql)) hits.push(a[0]); },
+      }; } };
+    },
+  };
+}
+class FakeEmail { constructor(from, to, raw) { Object.assign(this, { from, to, raw }); } }
+const info = { id: "cf_1", cohort: 1, seq: 3, size: 20, rating: 4, role: "user", product: "app", page: "report", legal_error: false, admin: "https://feedback.example/admin" };
+
+test("owner email: numbers only, never written answers", () => {
+  const { subject, text } = notifyText({ ...info, liked: "secret words", display_name: "Asha" });
+  assert.equal(subject, "New feedback: 4/5, cohort 1 (3 of 20)");
+  assert.ok(text.includes("https://feedback.example/admin"));
+  assert.ok(!text.includes("secret words") && !text.includes("Asha"));
+  assert.match(notifyText({ ...info, seq: 20 }).subject, /Cohort 1 is complete/);
+  assert.match(notifyText({ ...info, legal_error: true }).text, /possible legal error/);
+});
+
+test("owner email: no header injection", () => {
+  const { subject, text } = notifyText({ ...info, role: "user\r\nBcc: evil@example.com" });
+  const mime = notifyMime({ from: "feedback@example.com", to: "me@example.com", subject, text, id: "x\r\nBcc: y" });
+  assert.ok(!/\r\nBcc:/i.test(mime), mime);
+});
+
+test("owner email: off until set up, then sent, and capped per hour", async () => {
+  const sent = [], NOTIFY = { send: async (m) => sent.push(m) };
+  assert.equal(await notify({ DB: fakeDb() }, info, FakeEmail), "off");
+  assert.equal(await notify({ DB: fakeDb(), NOTIFY, NOTIFY_FROM: "feedback@example.com", NOTIFY_TO: "not an address" }, info, FakeEmail), "off");
+  const env = { DB: fakeDb(), NOTIFY, NOTIFY_FROM: "feedback@example.com", NOTIFY_TO: "me@example.com", NOTIFY_MAX: "2" };
+  assert.equal(await notify(env, info, FakeEmail), "sent");
+  assert.equal(await notify(env, info, FakeEmail), "sent");
+  assert.equal(await notify(env, info, FakeEmail), "capped");
+  assert.equal(await notify(env, { ...info, seq: 20 }, FakeEmail), "sent", "a full cohort is always told");
+  assert.equal(sent.length, 3);
+  assert.equal(sent[0].to, "me@example.com");
+  assert.equal(await notify({ ...env, NOTIFY: { send: async () => { throw new Error("down"); } } }, { ...info, seq: 20 }, FakeEmail), "failed");
+});

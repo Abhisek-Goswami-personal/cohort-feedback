@@ -1,5 +1,5 @@
 // Cohort Feedback on Cloudflare Workers + D1. See README.md for setup.
-// Secrets (never here): HASH_SALT, and ADMIN_TOKEN if you use the password option.
+// Secrets (never here): HASH_SALT, ADMIN_TOKEN if you use the password option, and NOTIFY_TO for owner emails.
 // Add them with `npx wrangler secret put NAME` or in the dashboard under Settings → Variables and secrets.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -23,7 +23,16 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Owner emails through Cloudflare Email Routing. Enable Email Routing and
+  // verify your address first (see README), or the deploy can fail.
+  "send_email": [
+    {
+      "name": "NOTIFY"
+    }
+  ],
   "vars": {
+    "NOTIFY_FROM": "feedback@abhisek-goswami.com",
+    "NOTIFY_MAX": "12",
     "COHORT_SIZE": "20",
     "RATE_MAX": "5",
     "RATE_WINDOW": "10",
