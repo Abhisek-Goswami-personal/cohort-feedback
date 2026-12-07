@@ -147,6 +147,20 @@ Add `?product=` and `&page=` with your config's IDs:
 https://feedback.example.com/?product=app&page=report
 ```
 
+
+## Copy answers into your own database
+
+`examples/sync_feedback.py` downloads every answer with your owner password and adds the new ones to a SQLite database. Python 3 only, nothing to install, safe to run again:
+
+```bash
+export FEEDBACK_URL="https://feedback.example.com"
+export FEEDBACK_TOKEN="your owner password"
+python3 examples/sync_feedback.py feedback.db --dry-run
+python3 examples/sync_feedback.py feedback.db
+```
+
+Full guide, with PostgreSQL and MySQL notes: [Connect your database and test](https://abhisek-goswami.com/cohort-feedback/kb/your-database/). All docs: [Cohort Feedback knowledge base](https://abhisek-goswami.com/cohort-feedback/kb/).
+
 ## Show testimonials on your site
 
 `GET /api/testimonials` returns only responses where the person said yes **and** you pressed **Feature**: name or "Anonymous", title, role, rating, what worked well, and the month. No receipts, no exact dates. Add `?product=app` to filter. It allows cross-origin requests, so any site can show them.
