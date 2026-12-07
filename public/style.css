@@ -74,3 +74,33 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#0071e3;backgr
 .group > .hint{margin:-4px 0 10px;color:var(--soft);font-size:15px}
 .seg.two-col{grid-auto-flow:row;grid-template-columns:1fr 1fr}
 #extra:empty{display:none}
+/* ---------- Layout pass: calmer, clearer choices (looks only; the form works the same) ---------- */
+:root{--soft:#636366}
+.req-note{margin:10px 0 0;font-size:14px;color:var(--soft)}
+/* Each choice is its own tile, like the 1 to 5 scale, so what you picked is obvious */
+.seg{background:none;padding:0;gap:8px}
+.seg span{min-height:48px;padding:10px 12px;border-radius:12px;background:var(--fill);border:1px solid transparent;font-weight:500}
+.seg label:hover span,.scale label:hover span{border-color:var(--line)}
+.seg input:checked+span{background:var(--sel);color:var(--selink);box-shadow:none;font-weight:600}
+.scale span{border:1px solid transparent}
+.group h2{margin-bottom:14px}
+.group{padding:22px}
+/* The consent tick and the send button belong together */
+.consent{background:var(--card);border:1px solid var(--line);box-shadow:none}
+.consent:has(input:checked){border-color:var(--ink)}
+.send{min-height:54px;border-radius:16px;box-shadow:0 8px 20px -12px rgba(0,0,0,.45)}
+.send:hover:not(:disabled){background:#000}
+/* Computers: the two open questions sit side by side */
+@media (min-width:760px){
+  .wrap{max-width:720px}
+  .group.open{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+  .group.open>.field{margin-top:0}
+  .group.open textarea{min-height:120px}
+}
+@media (max-width:520px){
+  .group{padding:18px 16px}
+  .seg{gap:6px}
+  .seg span{min-height:46px}
+  .wrap-seg label:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media (max-width:400px){.seg span{padding:8px 6px}}
