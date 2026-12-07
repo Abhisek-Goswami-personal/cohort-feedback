@@ -12,7 +12,7 @@
 <body>
 <main class="wrap admin">
   <header class="top">
-    <p class="cohort"><span class="dot" aria-hidden="true"></span><span id="now">Loading…</span></p>
+    <div class="bar-top"><p class="cohort"><span class="dot" aria-hidden="true"></span><span id="now">Loading…</span></p><button type="button" class="ghost small" id="logout" hidden>Sign out</button></div>
     <h1>Responses</h1>
     <p class="lede">Only you can see this page. Testimonials you feature appear in the public feed.</p>
   </header>
@@ -34,7 +34,6 @@
     <label class="check small"><input type="checkbox" id="f-quote"><span>Testimonials only</span></label>
     <label class="check small"><input type="checkbox" id="f-legal"><span>Legal errors only</span></label>
     <button type="button" class="ghost" id="csv">Download CSV</button>
-    <button type="button" class="ghost" id="logout" hidden>Sign out</button>
   </section>
 
   <section id="list" aria-live="polite"></section>

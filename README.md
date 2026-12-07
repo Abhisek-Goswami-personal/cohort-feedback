@@ -62,7 +62,7 @@ The responses page (`/admin`) and its API (`/api/admin/*`) are only for you. Pic
 
 1. Make a long random password, for example with `openssl rand -hex 32`. Keep it in your password manager.
 2. Add it as a **secret** named `ADMIN_TOKEN`: `npx wrangler secret put ADMIN_TOKEN`, or in the dashboard under **Settings → Variables and secrets → Add → Secret**. It must be at least 32 characters.
-3. Open `/admin` and enter it. It stays in that browser tab only, and closing the tab signs you out.
+3. Open `/admin` and enter it. It stays in that browser tab only. Tap **Sign out** at the top of the page, or close the tab, to sign out.
 
 After 10 wrong tries in 15 minutes, that visitor is locked out until the window passes.
 
@@ -73,6 +73,8 @@ After 10 wrong tries in 15 minutes, that visitor is locked out until the window 
 3. Add a policy: **Allow**, with **Emails** set to your own email address.
 4. Save, then copy the application's **Audience (AUD) tag**.
 5. In `wrangler.jsonc`, set `ACCESS_TEAM_DOMAIN` to your team domain, like `yourteam.cloudflareaccess.com`, and `ACCESS_AUD` to the AUD tag. Deploy again.
+
+**Sign out** at the top of the page ends your Access session too.
 
 Open `/admin`, sign in, and you see every cohort with its average rating, all responses with filters, legal errors in red, and a CSV download. **Feature** a quotable response to add it to the public testimonials feed.
 
@@ -178,7 +180,7 @@ Full guide, with PostgreSQL and MySQL notes: [Connect your database and test](ht
 ## Develop and test
 
 ```bash
-npm test                  # 23 tests: validation, cohorts, rate limits, owner locks, testimonials, your own questions
+npm test                  # 24 tests: validation, cohorts, rate limits, owner locks, testimonials, your own questions
 npm run db:init           # local database
 npm run dev               # http://localhost:8787
 ```

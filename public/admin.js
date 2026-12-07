@@ -34,7 +34,8 @@ async function load() {
     $("error").textContent = e.message; $("error").hidden = false; $("now").textContent = "Locked";
     return;
   }
-  $("login").hidden = true; $("pw").value = ""; $("tools").hidden = false; $("logout").hidden = !token();
+  // Sign out sits in the header, so it shows even before the first response.
+  $("login").hidden = true; $("pw").value = ""; $("tools").hidden = false; $("logout").hidden = !(token() || data.mode === "access");
   const st = data.status;
   $("now").textContent = `Cohort ${st.cohort} · ${st.filled} of ${st.size} · ${st.total} in all`;
   $("f-cohort").innerHTML = `<option value="">All</option>${data.cohorts.map((c) => `<option value="${c.cohort}">Cohort ${c.cohort}</option>`).join("")}`;
@@ -90,7 +91,12 @@ $("login").addEventListener("submit", (e) => {
   try { sessionStorage.setItem(TOKEN, $("pw").value.trim()); } catch {}
   load();
 });
-$("logout").addEventListener("click", () => { try { sessionStorage.removeItem(TOKEN); } catch {} location.reload(); });
+// Password: forget it in this tab. Cloudflare Access: end the Access session too.
+$("logout").addEventListener("click", () => {
+  try { sessionStorage.removeItem(TOKEN); } catch {}
+  if (data && data.mode === "access") location.assign("/cdn-cgi/access/logout");
+  else location.reload();
+});
 $("csv").addEventListener("click", async () => {
   const c = $("csv").dataset.cohort || "";
   const r = await api(`/api/admin/responses?format=csv${c ? `&cohort=${c}` : ""}`);

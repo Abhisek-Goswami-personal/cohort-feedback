@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Sign out is always there:** the owner view's **Sign out** button now sits at the top of the page. Before, it was in the filter bar, which stays hidden until the first answer arrives, so a new owner had no way to sign out except closing the tab. With Cloudflare Access, it ends the Access session too.
+- 24 tests.
+
 ## 1.1.0 (2026-12-07)
 
 - **Your own questions:** `FORM_CONFIG.questions` renames the built-in questions, `hide` hides optional ones, and `fields` adds up to 20 (text, long, choice, yesno, scale, number), required or optional, for every product or just one. Answers show in the owner view and as `x_<id>` CSV columns.
