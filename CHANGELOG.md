@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **Sign out is always there:** the owner view's **Sign out** button now sits at the top of the page. Before, it was in the filter bar, which stays hidden until the first answer arrives, so a new owner had no way to sign out except closing the tab. With Cloudflare Access, it ends the Access session too.
+- **A cleaner form, same questions.** Every choice is its own tile, and the one you pick turns dark, like the 1 to 5 scale, so it is easy to see. Tiles are at least 46 px tall. Grey hint text is a little darker so it is easier to read. A line under the title says that questions marked * are required. On computers, *What worked well?* and *What should change?* sit side by side. The consent box has an outline that turns dark once ticked. Nothing about what is asked, checked or stored has changed.
+- **Owner view on phones:** two cohort cards per row, and each filter label sits beside its list.
 - 24 tests.
 
 ## 1.1.0 (2026-12-07)

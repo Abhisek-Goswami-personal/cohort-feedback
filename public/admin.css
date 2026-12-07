@@ -31,3 +31,14 @@
 .login .send{margin-top:12px}
 .login .hint{font-size:13px;color:var(--soft);margin:10px 0 0}
 [hidden]{display:none!important}
+/* Layout pass: on phones, two cohort cards per row and each filter label beside its list */
+@media (max-width:520px){
+  .cards{grid-template-columns:1fr 1fr;gap:10px}
+  .card{padding:14px}
+  .card b{font-size:28px}
+  .toolbar{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center}
+  .toolbar select{width:100%}
+  .toolbar .check,.toolbar .ghost{grid-column:1/-1}
+  .toolbar #csv{margin-left:0}
+  .resp .when{margin-left:0;flex-basis:100%}
+}
