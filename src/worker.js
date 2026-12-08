@@ -57,11 +57,31 @@ function sameOrigin(req) {
   return !origin || origin === new URL(req.url).origin;
 }
 
+// Reads a request body, but stops (returns null) once it passes max bytes.
+async function readCapped(req, max) {
+  if (!req.body) return "";
+  const reader = req.body.getReader(), chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { try { await reader.cancel(); } catch { /* already closed */ } return null; }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size); let at = 0;
+  for (const c of chunks) { all.set(c, at); at += c.byteLength; }
+  return new TextDecoder().decode(all);
+}
+
 async function submit(req, env, ctx) {
   if (!sameOrigin(req)) return json({ ok: false, errors: { form: "Send the form from this site." } }, 403);
   if (!(req.headers.get("content-type") || "").includes("application/json")) return json({ ok: false, errors: { form: "Send the form as JSON." } }, 415);
-  const raw = await req.text();
-  if (raw.length > 12000) return json({ ok: false, errors: { form: "That is too long." } }, 413);
+  // Refuse oversized bodies before reading them, so a huge request can't use up the Worker's memory.
+  const declared = Number(req.headers.get("content-length") || 0);
+  if (declared > 12000) return json({ ok: false, errors: { form: "That is too long." } }, 413);
+  const raw = await readCapped(req, 12000);
+  if (raw === null || raw.length > 12000) return json({ ok: false, errors: { form: "That is too long." } }, 413);
   let input;
   try { input = JSON.parse(raw); } catch { return json({ ok: false, errors: { form: "Send the form as JSON." } }, 400); }
   const res = validate(input, config(env));

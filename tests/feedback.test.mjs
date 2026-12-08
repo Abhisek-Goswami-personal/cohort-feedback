@@ -270,3 +270,13 @@ test("owner email: off until set up, then sent, and capped per hour", async () =
   assert.equal(sent[0].to, "me@example.com");
   assert.equal(await notify({ ...env, NOTIFY: { send: async () => { throw new Error("down"); } } }, { ...info, seq: 20 }, FakeEmail), "failed");
 });
+
+test("form: oversized bodies are refused before they are read", async () => {
+  const big = JSON.stringify({ role: "user", liked: "x".repeat(20000) });
+  const byHeader = await worker.fetch(new Request("https://fb.test/api/feedback", { method: "POST", headers: { "content-type": "application/json", origin: "https://fb.test", "content-length": String(big.length) }, body: big }), env());
+  assert.equal(byHeader.status, 413);
+  const streamed = new Request("https://fb.test/api/feedback", { method: "POST", headers: { "content-type": "application/json", origin: "https://fb.test" }, body: new Blob([big]).stream(), duplex: "half" });
+  assert.equal((await worker.fetch(streamed, env())).status, 413);
+  const ok = await post(env(), { role: "user", product: "app", rating: 4, consent: true });
+  assert.ok([200, 422].includes(ok.status), `normal sized body still read (status ${ok.status})`);
+});
