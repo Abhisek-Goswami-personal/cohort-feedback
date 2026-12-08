@@ -42,3 +42,8 @@
   .toolbar #csv{margin-left:0}
   .resp .when{margin-left:0;flex-basis:100%}
 }
+
+/* Rating stars (drawn, not text symbols) */
+.rate{display:inline-flex;gap:2px;align-items:center}
+.rate .st svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;opacity:.35}
+.rate .st.on svg{fill:currentColor;opacity:1}

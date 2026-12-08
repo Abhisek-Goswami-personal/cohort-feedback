@@ -12,7 +12,9 @@ const api = (path, opts = {}) => {
 
 const label = (list, id) => (list.find((x) => x.id === id) || { label: id || "" }).label;
 const when = (iso) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const stars = (n) => "●".repeat(n) + "○".repeat(5 - n);
+// Rating as five drawn stars (filled for the score), not text symbols.
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
+const stars = (n) => Array.from({ length: 5 }, (_, i) => `<span class="st${i < n ? " on" : ""}">${STAR}</span>`).join("");
 
 async function load() {
   $("error").hidden = true;
