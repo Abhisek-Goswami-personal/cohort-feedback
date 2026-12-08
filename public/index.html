@@ -12,12 +12,14 @@
 </head>
 <body>
 <main class="wrap">
-  <header class="top">
+  <div class="bar" id="bar">
     <p class="cohort" id="cohort" hidden><span class="dot" aria-hidden="true"></span><span id="cohort-text"></span></p>
+    <div class="meter" id="meter" hidden aria-hidden="true"><span id="meter-fill"></span></div>
+  </div>
+  <header class="top">
     <h1 id="title">Feedback</h1>
     <p class="lede" id="intro">Tell us how it went. It takes about a minute.</p>
     <p class="req-note">Questions marked <span aria-hidden="true">*</span> are required.</p>
-    <div class="meter" id="meter" hidden aria-hidden="true"><span id="meter-fill"></span></div>
   </header>
 
   <form id="form" novalidate>

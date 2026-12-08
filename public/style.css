@@ -104,3 +104,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#0071e3;backgr
   .wrap-seg label:last-child:nth-child(odd){grid-column:1/-1}
 }
 @media (max-width:400px){.seg span{padding:8px 6px}}
+/* ---------- Glass top bar (portfolio #51): the cohort line stays in view while you fill in the form ---------- */
+:root{--glass:rgba(250,250,252,.84);--glass-solid:#f5f5f7;--glass-blur:saturate(160%) blur(16px);--spring:cubic-bezier(.32,1.28,.54,1)}
+.bar{position:sticky;top:12px;z-index:10;display:flex;flex-direction:column;gap:8px;width:fit-content;min-width:min(100%,260px);margin:0 0 18px;padding:10px 16px 12px;border-radius:22px;background:var(--glass);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 0 0 1px rgba(0,0,0,.06),0 10px 30px -12px rgba(0,0,0,.25);animation:bar-in .35s var(--spring) both}
+.bar:not(:has(> :not([hidden]))){display:none}
+.bar .cohort{color:var(--ink)}
+.bar .meter{margin-top:0}
+@keyframes bar-in{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.bar{background:var(--glass-solid)}}
+@media (prefers-reduced-transparency:reduce){.bar{background:var(--glass-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-contrast:more){.bar{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 1px #000}}
+@media (prefers-reduced-motion:reduce){.bar{animation:none}.meter span{transition:none}}

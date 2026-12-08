@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Cohort line stays in view.** "Cohort N · X of 20 responses" and its progress line now sit in a small frosted bar at the top that stays in view while you fill in the form. The form itself is unchanged. With *Reduce transparency*, *Increase contrast* or no blur support the bar is solid; *Reduce motion* turns off its animation. If the numbers can't load, the bar doesn't show.
 - **Email when someone answers.** Optional owner emails through Cloudflare Email Routing: one per new response and one when a cohort is full, with the numbers only (no written answers or names) and a link to the admin page. No mail service or API key; delivered only to your verified address; at most 12 an hour. Off until you set the `NOTIFY_TO` secret. See the README.
 
 - **Sign out is always there:** the owner view's **Sign out** button now sits at the top of the page. Before, it was in the filter bar, which stays hidden until the first answer arrives, so a new owner had no way to sign out except closing the tab. With Cloudflare Access, it ends the Access session too.
