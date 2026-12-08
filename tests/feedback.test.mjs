@@ -244,7 +244,8 @@ const info = { id: "cf_1", cohort: 1, seq: 3, size: 20, rating: 4, role: "user",
 test("owner email: numbers only, never written answers", () => {
   const { subject, text } = notifyText({ ...info, liked: "secret words", display_name: "Asha" });
   assert.equal(subject, "New feedback: 4/5, cohort 1 (3 of 20)");
-  assert.ok(text.includes("https://feedback.example/admin"));
+  // The owner-view link must appear as its own whole word, not just somewhere inside the text.
+  assert.ok(text.split(/\s+/).some((word) => word === info.admin), text);
   assert.ok(!text.includes("secret words") && !text.includes("Asha"));
   assert.match(notifyText({ ...info, seq: 20 }).subject, /Cohort 1 is complete/);
   assert.match(notifyText({ ...info, legal_error: true }).text, /possible legal error/);
