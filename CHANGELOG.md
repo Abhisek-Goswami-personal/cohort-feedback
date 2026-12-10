@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Security, from the 10 Dec test.** Server answers carry the same protective headers as the pages. After 10 wrong passwords, more guesses are refused for 15 minutes, but the right password always opens, so people sharing your mobile network can't lock you out. A broken request to "Show on site" gets a clear error instead of a crash.
+- **Security, from the 10 Dec test.** Server answers carry the same protective headers as the pages. After 10 wrong passwords, every try is refused for 15 minutes, the right password too, so a guesser can't tell when they've got it. A broken request to "Show on site" gets a clear error instead of a crash.
 - **Huge requests are refused early.** The form endpoint now refuses a body over 12 KB before reading it (by its declared size, and by counting as it reads), so an oversized request can't use up the server's memory. A test checks both.
 - **Ratings as stars in the owner view.** Each answer's rating shows as five drawn stars instead of ●○ text symbols.
 - **Cohort line stays in view.** "Cohort N · X of 20 responses" and its progress line now sit in a small frosted bar at the top that stays in view while you fill in the form. The form itself is unchanged. With *Reduce transparency*, *Increase contrast* or no blur support the bar is solid; *Reduce motion* turns off its animation. If the numbers can't load, the bar doesn't show.

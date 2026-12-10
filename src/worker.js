@@ -123,18 +123,17 @@ async function ensureExtra(env) {
 }
 
 // Owner check. With the password option, wrong guesses are counted per client:
-// after 10 in 15 minutes, more guesses are refused until the window passes. The right
-// password always works, so strangers sharing your mobile network can't lock you out.
+// after 10 in 15 minutes every try is refused, the right password too, until the window
+// passes. (Letting the right one through would tell a guesser when they had it.)
 async function owner(req, env) {
   const mode = ownerMode(env);
   if (mode === "off") return { ok: false, status: 503, error: "The owner view is off. Set ADMIN_TOKEN, or ACCESS_TEAM_DOMAIN and ACCESS_AUD (see the README)." };
   if (mode === "access") return verifyAccess(req, env);
-  const who = await verifyToken(req, env);
-  if (who.ok) return who;
   const key = await clientKey(req, env, "admin:"), now = Date.now(), win = 15 * 60e3;
   const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?").bind(key, now - win).first();
   if (row && row.n >= 10) return { ok: false, status: 429, error: "Too many wrong tries. Wait 15 minutes." };
-  if (req.headers.get("authorization")) await env.DB.prepare("INSERT INTO hits (key, at) VALUES (?, ?)").bind(key, now).run();
+  const who = await verifyToken(req, env);
+  if (!who.ok && req.headers.get("authorization")) await env.DB.prepare("INSERT INTO hits (key, at) VALUES (?, ?)").bind(key, now).run();
   return who;
 }
 
