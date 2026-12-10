@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **"Phone and computer" for the device.** People who tried a product on both can now say so in the feedback form.
 - **Security, from the 10 Dec test.** Server answers carry the same protective headers as the pages. After 10 wrong passwords, every try is refused for 15 minutes, the right password too, so a guesser can't tell when they've got it. A broken request to "Show on site" gets a clear error instead of a crash.
 - **Huge requests are refused early.** The form endpoint now refuses a body over 12 KB before reading it (by its declared size, and by counting as it reads), so an oversized request can't use up the server's memory. A test checks both.
 - **Ratings as stars in the owner view.** Each answer's rating shows as five drawn stars instead of ●○ text symbols.

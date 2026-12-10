@@ -2,7 +2,7 @@
 // No network, no database, so they are easy to test.
 
 export const ROLES = ["user", "developer", "lawyer", "business", "anonymous"];
-export const DEVICES = ["phone", "tablet", "computer"];
+export const DEVICES = ["phone", "tablet", "computer", "both"];
 export const LIMITS = { short: 120, long: 2000, url: 500 };
 export const FIELD_TYPES = ["text", "long", "choice", "yesno", "scale", "number"];
 const FIELD_ID = /^[a-z][a-z0-9_]{1,30}$/;

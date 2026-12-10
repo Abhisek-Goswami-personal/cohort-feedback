@@ -15,7 +15,7 @@ Made for [Haq](https://abhisek-goswami.com/haq/), free for anyone to use under t
 | How did you find it? | yes | 1 Poor, 2 Fair, 3 Good, 4 Very good, 5 Excellent |
 | What worked well? / What should change? | no | Up to 2,000 characters each |
 | Did you spot a legal error? | lawyers only | The law or section, and an official `https://` source |
-| You used it on | no | Phone, tablet or computer |
+| You used it on | no | Phone, tablet, computer, or both phone and computer |
 | Can we quote this as a testimonial? | yes | Yes or no. With yes: a name and title to show, or "Anonymous" |
 | Consent to store the answers | yes | Without it, nothing is saved |
 
