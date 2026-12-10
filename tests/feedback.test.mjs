@@ -128,7 +128,7 @@ test("owner API is off without Access settings, and refuses missing tokens with 
   assert.equal(forged.status, 403);
 });
 
-test("password option: right token opens, wrong ones are counted and locked out", async () => {
+test("password option: right token opens, wrong ones are counted and refused after 10", async () => {
   const T = "x".repeat(40);
   const e = env({ ADMIN_TOKEN: T });
   const get = (t) => worker.fetch(new Request("https://fb.test/api/admin/responses", { headers: t ? { authorization: `Bearer ${t}` } : {} }), e);
@@ -139,7 +139,8 @@ test("password option: right token opens, wrong ones are counted and locked out"
   assert.equal(ok.status, 200);
   assert.equal((await ok.json()).mode, "token", "the owner page needs the mode to show Sign out");
   for (let i = 0; i < 10; i++) assert.equal((await get("wrong")).status, 401);
-  assert.equal((await get(T)).status, 429, "locked after 10 wrong tries");
+  assert.equal((await get("wrong")).status, 429, "more guesses are refused after 10 wrong tries");
+  assert.equal((await get(T)).status, 200, "the right password still opens, so nobody can lock the owner out");
 });
 
 test("a short ADMIN_TOKEN doesn't switch the owner view on", async () => {

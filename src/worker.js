@@ -7,7 +7,7 @@ import { validate, nextSlot, receiptId, toCsv, fieldsOf } from "./validate.js";
 import { verifyAccess, verifyToken, ownerMode } from "./access.js";
 
 const json = (data, status = 200, extra = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra } });
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; frame-ancestors 'none'", ...extra } });
 
 const DEFAULT_CONFIG = {
   title: "Feedback",
@@ -123,16 +123,18 @@ async function ensureExtra(env) {
 }
 
 // Owner check. With the password option, wrong guesses are counted per client:
-// 10 in 15 minutes and that client is locked out until the window passes.
+// after 10 in 15 minutes, more guesses are refused until the window passes. The right
+// password always works, so strangers sharing your mobile network can't lock you out.
 async function owner(req, env) {
   const mode = ownerMode(env);
   if (mode === "off") return { ok: false, status: 503, error: "The owner view is off. Set ADMIN_TOKEN, or ACCESS_TEAM_DOMAIN and ACCESS_AUD (see the README)." };
   if (mode === "access") return verifyAccess(req, env);
+  const who = await verifyToken(req, env);
+  if (who.ok) return who;
   const key = await clientKey(req, env, "admin:"), now = Date.now(), win = 15 * 60e3;
   const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM hits WHERE key = ? AND at > ?").bind(key, now - win).first();
   if (row && row.n >= 10) return { ok: false, status: 429, error: "Too many wrong tries. Wait 15 minutes." };
-  const who = await verifyToken(req, env);
-  if (!who.ok && req.headers.get("authorization")) await env.DB.prepare("INSERT INTO hits (key, at) VALUES (?, ?)").bind(key, now).run();
+  if (req.headers.get("authorization")) await env.DB.prepare("INSERT INTO hits (key, at) VALUES (?, ?)").bind(key, now).run();
   return who;
 }
 
@@ -156,7 +158,7 @@ async function adminList(req, env, url) {
 async function feature(req, env) {
   if (!sameOrigin(req)) return json({ ok: false }, 403);
   let b; try { b = await req.json(); } catch { return json({ ok: false }, 400); }
-  if (!/^cf_[a-z2-9]{8}$/.test(String(b.id))) return json({ ok: false }, 400);
+  if (!b || !/^cf_[a-z2-9]{8}$/.test(String(b.id))) return json({ ok: false }, 400);
   await env.DB.prepare("UPDATE responses SET featured = ? WHERE id = ? AND testimonial = 1").bind(b.featured ? 1 : 0, b.id).run();
   return json({ ok: true });
 }
