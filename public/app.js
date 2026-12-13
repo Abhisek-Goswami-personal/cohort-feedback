@@ -111,6 +111,7 @@ async function init() {
   }
   $("extra").innerHTML = ownFields().map(fieldHtml).join("");
   relabel();
+  $("products").classList.toggle("two-col", cfg.products.length > 3); // more than three tiles wrap two per row, so none is cut off on phones
   $("products").innerHTML = cfg.products.map((p) => `<label><input type="radio" name="product" value="${esc(p.id)}"><span>${esc(p.label)}</span></label>`).join("");
 
   // Links can pre-fill what was reviewed: ?product=app&page=report

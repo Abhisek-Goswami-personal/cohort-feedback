@@ -64,7 +64,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#0071e3;backgr
 /* Narrow phones (360 px): labels stay on one line, the required star stays with its question */
 @media (max-width:400px){
   .seg span{font-size:13px;padding:8px 4px;letter-spacing:-.01em}
-  .seg:not(.wrap-seg) span{white-space:nowrap}
+  .seg:not(.wrap-seg):not(.two-col) span{white-space:nowrap}
   .scale{gap:4px}
   .scale small{font-size:10.5px;white-space:nowrap;letter-spacing:-.02em}
   h2 .req{white-space:nowrap}
@@ -72,7 +72,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#0071e3;backgr
 .empty a,.consent a{color:#0071e3}
 /* Your own questions */
 .group > .hint{margin:-4px 0 10px;color:var(--soft);font-size:15px}
-.seg.two-col{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+.seg.two-col{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
 #extra:empty{display:none}
 /* ---------- Layout pass: calmer, clearer choices (looks only; the form works the same) ---------- */
 :root{--soft:#636366}
