@@ -39,12 +39,13 @@ async function sha256(text) {
 // If HASH_SALT is missing or too short, use a random salt made when this Worker
 // starts, never a fixed word that anyone could guess. The form keeps working;
 // the limit is just looser, because each Worker instance has its own salt.
-const FALLBACK_SALT = crypto.randomUUID() + crypto.randomUUID();
+// Made on first use, not at start-up: Cloudflare refuses random values in the global scope when it deploys.
+let fallbackSalt = null;
 let warned = false;
 function saltFor(env) {
   if (typeof env.HASH_SALT === "string" && env.HASH_SALT.length >= 16) return env.HASH_SALT;
   if (!warned) { warned = true; console.warn("HASH_SALT is not set (or shorter than 16 characters). Run: wrangler secret put HASH_SALT"); }
-  return FALLBACK_SALT;
+  return (fallbackSalt ??= crypto.randomUUID() + crypto.randomUUID());
 }
 async function clientKey(req, env, scope = "") {
   const ip = req.headers.get("cf-connecting-ip") || "unknown";

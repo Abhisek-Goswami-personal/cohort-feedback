@@ -291,3 +291,9 @@ test("rate limit still works with no HASH_SALT (a random salt is used, never a f
   assert.notEqual((await post(short, ok)).status, 429);
   assert.equal((await post(short, ok)).status, 429);
 });
+
+test("loading the Worker makes no random values (Cloudflare refuses that in the global scope when it deploys)", async () => {
+  const real = crypto.randomUUID;
+  crypto.randomUUID = () => { throw new Error("random value made at start-up"); };
+  try { await import("../src/worker.js?cold-start"); } finally { crypto.randomUUID = real; }
+});
