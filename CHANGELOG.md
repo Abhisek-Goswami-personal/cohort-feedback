@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: the previous change made a random value when the Worker started, and Cloudflare refuses that at deploy, so the deploy failed. The fallback salt is now made on first use. A new test fails if the Worker makes random values at start-up.
 - **HASH_SALT is never a fixed word.** If the secret is missing or shorter than 16 characters, the form now uses a random salt made when the Worker starts, instead of the word "change-me" that anyone could guess. The form keeps working; the rate limit is looser until you set the secret. The README says how. A test checks both cases.
 
 - Form: new product "Know your data (lab testers)" with two pages, for the team test. With four choices, the tiles sit two per row, so none is cut off on phones.
