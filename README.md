@@ -43,7 +43,7 @@ You need a Cloudflare account and Node.js 18 or newer.
    ```bash
    npm run db:init:remote
    ```
-4. **Set the secret salt** for rate limiting (any long random text):
+4. **Set the secret salt** for rate limiting (at least 16 characters of random text, for example the output of `openssl rand -hex 32`). Without it the form still works, but each Worker instance uses its own random salt and the limit gets looser:
    ```bash
    wrangler secret put HASH_SALT
    ```

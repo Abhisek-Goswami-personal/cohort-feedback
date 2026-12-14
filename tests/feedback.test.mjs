@@ -281,3 +281,13 @@ test("form: oversized bodies are refused before they are read", async () => {
   const ok = await post(env(), { role: "user", product: "app", rating: 4, consent: true });
   assert.ok([200, 422].includes(ok.status), `normal sized body still read (status ${ok.status})`);
 });
+
+test("rate limit still works with no HASH_SALT (a random salt is used, never a fixed word)", async () => {
+  const e = env({ HASH_SALT: undefined, RATE_MAX: "1" });
+  const ok = good;
+  assert.notEqual((await post(e, ok)).status, 429);
+  assert.equal((await post(e, ok)).status, 429);
+  const short = env({ HASH_SALT: "short", RATE_MAX: "1" });
+  assert.notEqual((await post(short, ok)).status, 429);
+  assert.equal((await post(short, ok)).status, 429);
+});
