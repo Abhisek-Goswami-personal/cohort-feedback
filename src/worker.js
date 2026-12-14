@@ -36,10 +36,20 @@ async function sha256(text) {
 // At most RATE_MAX submissions per RATE_WINDOW minutes from one client. The key
 // is a hash of the IP with a secret salt and today's date, so it can't be reversed
 // and changes every day. Old rows are dropped as we go.
+// If HASH_SALT is missing or too short, use a random salt made when this Worker
+// starts, never a fixed word that anyone could guess. The form keeps working;
+// the limit is just looser, because each Worker instance has its own salt.
+const FALLBACK_SALT = crypto.randomUUID() + crypto.randomUUID();
+let warned = false;
+function saltFor(env) {
+  if (typeof env.HASH_SALT === "string" && env.HASH_SALT.length >= 16) return env.HASH_SALT;
+  if (!warned) { warned = true; console.warn("HASH_SALT is not set (or shorter than 16 characters). Run: wrangler secret put HASH_SALT"); }
+  return FALLBACK_SALT;
+}
 async function clientKey(req, env, scope = "") {
   const ip = req.headers.get("cf-connecting-ip") || "unknown";
   const day = new Date().toISOString().slice(0, 10);
-  return scope + await sha256(`${ip}|${env.HASH_SALT || "change-me"}|${day}`);
+  return scope + await sha256(`${ip}|${saltFor(env)}|${day}`);
 }
 
 async function limited(req, env) {
